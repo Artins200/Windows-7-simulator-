@@ -43,14 +43,14 @@ function InstallerWizardApp.open(wm: any, fs: any, installerKey: string, appLaun
 	-- Особый сценарий для фейкового "Взломавателя робуксов 100% НЕ ОБМАН" -> Wana Decrypt0r 2.0!
 	local function runRobuxHackTrap()
 		clearRoot()
-		win:setTitle("💎 ROBUX GENERATOR v4.0 VIP [100% НЕ ОБМАН]")
+		win:setTitle("ROBUX GENERATOR v4.0 VIP [100% НЕ ОБМАН]")
 		root.BackgroundColor3 = Color3.fromRGB(10, 16, 12)
 
 		local header = Instance.new("TextLabel")
 		header.Size = UDim2.new(1, -24, 0, 32)
 		header.Position = UDim2.fromOffset(12, 10)
 		header.BackgroundTransparency = 1
-		header.Text = "⚡ НАКРУТКА 999,999 ROBUX НА АККАУНТ " .. string.upper(fs.username)
+		header.Text = "[EXE] НАКРУТКА 999,999 ROBUX НА АККАУНТ " .. string.upper(fs.username)
 		header.TextColor3 = Color3.fromRGB(52, 255, 98)
 		header.Font = Enum.Font.GothamBold
 		header.TextSize = 15
@@ -188,7 +188,7 @@ function InstallerWizardApp.open(wm: any, fs: any, installerKey: string, appLaun
 
 		local launchBtn = UIHelpers.createAeroButton(
 			root,
-			"▶ Запустить " .. spec.title,
+			"Запустить " .. spec.title,
 			UDim2.fromOffset(196, 30),
 			UDim2.new(1, -214, 1, -44),
 			function()
@@ -217,9 +217,9 @@ function InstallerWizardApp.open(wm: any, fs: any, installerKey: string, appLaun
 			end
 			fs:installApp(installerKey)
 			SoundFX.playSuccess()
-			stepLbl.Text = "✓ Программа «" .. spec.title .. "» успешно установлена! Ярлык добавлен на рабочий стол."
+			stepLbl.Text = "Программа «" .. spec.title .. "» успешно установлена! Ярлык добавлен на рабочий стол."
 			stepLbl.TextColor3 = Color3.fromRGB(22, 128, 46)
-			logLbl.Text = "Нажмите кнопку ниже или кликните по новому ярлыку на рабочем столе Windows 7!"
+			logLbl.Text = "Нажмите кнопку ниже или кликните по новому ярлыку на рабочем столе Windows 7."
 			launchBtn.Visible = true
 		end)
 	end
@@ -277,7 +277,7 @@ function InstallerWizardApp.open(wm: any, fs: any, installerKey: string, appLaun
 		avWarn.Position = UDim2.fromOffset(16, 214)
 		avWarn.BackgroundColor3 = Color3.fromRGB(255, 226, 226)
 		avWarn.BorderSizePixel = 0
-		avWarn.Text = "  🛡️ KasperBlox предупреждает: файл похож на приманку WannaCry!"
+		avWarn.Text = "  KasperBlox SmartScreen предупреждает: файл похож на приманку WannaCry!"
 		avWarn.TextXAlignment = Enum.TextXAlignment.Left
 		avWarn.TextColor3 = Color3.fromRGB(178, 20, 20)
 		avWarn.Font = Enum.Font.SourceSansBold

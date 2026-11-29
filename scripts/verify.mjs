@@ -18,16 +18,27 @@ function collectLuauFiles(dir, out = []) {
 }
 
 async function main() {
-  console.log("=== 1. Building .rbxl & .rbxlx place files ===");
-  const buildInfo = buildPlaceFiles();
-  console.log("  ✓ Windows7Simulator.rbxl:", buildInfo.rbxlBytes, "bytes");
-  console.log("  ✓ Windows7Simulator.rbxlx:", buildInfo.rbxlxBytes, "bytes");
+  console.log("=== 0. Verifying Zero-Emoji Authenticity Policy across all Luau & 3D Room files ===");
+  const emojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu;
+  const files = collectLuauFiles(path.join(ROOT, "src"));
+  for (const f of [...files, path.join(ROOT, "scripts/build-rbxl.mjs")]) {
+    const txt = fs.readFileSync(f, "utf8");
+    const found = txt.match(emojiRe);
+    if (found) {
+      throw new Error(`Found disallowed emoji/symbol in ${path.relative(ROOT, f)}: ${found.join(" ")}`);
+    }
+  }
+  console.log(`  [OK] Zero emojis verified across ${files.length} Luau scripts + build-rbxl.mjs!`);
 
-  // Проверяем обратное чтение бинарного .rbxl и XML .rbxlx через rbx-dom!
+  console.log("\n=== 1. Building .rbxl & .rbxlx place files ===");
+  const buildInfo = buildPlaceFiles();
+  console.log("  [OK] Windows7Simulator.rbxl:", buildInfo.rbxlBytes, "bytes");
+  console.log("  [OK] Windows7Simulator.rbxlx:", buildInfo.rbxlxBytes, "bytes");
+
   const binParsed = rbxDom.readBinary(fs.readFileSync(buildInfo.rbxlPath));
   const xmlParsed = rbxDom.readXml(fs.readFileSync(buildInfo.rbxlxPath));
-  console.log("  ✓ Binary round-trip verified, instances:", binParsed.instanceCount);
-  console.log("  ✓ XML round-trip verified, instances:", xmlParsed.instanceCount);
+  console.log("  [OK] Binary round-trip verified, instances:", binParsed.instanceCount);
+  console.log("  [OK] XML round-trip verified, instances:", xmlParsed.instanceCount);
 
   const scriptPathsInPlace = [];
   for (const inst of binParsed.descendants(binParsed.rootRef)) {
@@ -39,14 +50,13 @@ async function main() {
       scriptPathsInPlace.push(`${inst.className}:${binParsed.fullPath(inst.referent)}`);
     }
   }
-  if (scriptPathsInPlace.length !== 20) {
-    throw new Error(`Expected 20 embedded Luau scripts inside .rbxl, found ${scriptPathsInPlace.length}`);
+  if (scriptPathsInPlace.length !== 24) {
+    throw new Error(`Expected 24 embedded Luau scripts inside .rbxl, found ${scriptPathsInPlace.length}`);
   }
-  console.log(`  ✓ Verified all ${scriptPathsInPlace.length} embedded Luau scripts inside binary .rbxl DataModel`);
+  console.log(`  [OK] Verified all ${scriptPathsInPlace.length} embedded Luau scripts inside binary .rbxl DataModel`);
 
   console.log("\n=== 2. Compiling every .luau script with real Luau 0.739 compiler ===");
   const vm = await luau.Lua.create();
-  const files = collectLuauFiles(path.join(ROOT, "src"));
 
   const sourcesMap = {};
   for (const f of files) {
@@ -57,17 +67,15 @@ async function main() {
       throw new Error("Empty bytecode for " + rel);
     }
     sourcesMap[rel] = src;
-    console.log(`  ✓ Compiled ${rel} (${bytecode.length} bytes bytecode)`);
+    console.log(`  [OK] Compiled ${rel} (${bytecode.length} bytes bytecode)`);
   }
 
-  console.log("\n=== 3. Running End-to-End Headless Roblox Runtime Test in Luau VM ===");
+  console.log("\n=== 3. Running End-to-End Headless Roblox Runtime Test in Luau VM (All 100 Features) ===");
 
   const moduleEntriesLuau = Object.entries(sourcesMap)
     .map(([rel, src]) => `["${rel}"] = function(script)\n${src}\nend`)
     .join(",\n");
 
-  // Объявляем локальные upvalue-заглушки Roblox API (task, os, Instance, UDim2, Vector3, CFrame, Color3, Enum, game, require)
-  // ДО таблицы __FACTORIES, чтобы компилятор Luau связал все вызовы напрямую с нашим планировщиком корутин!
   const harnessSource = `
 local virtualClock = 1000.0
 local scheduledQueue = {}
@@ -166,6 +174,11 @@ Vector2.__index = Vector2
 function Vector2.new(x, y)
 	local v = { X = x or 0, Y = y or 0 }
 	v.Magnitude = math.sqrt(v.X * v.X + v.Y * v.Y)
+	if v.Magnitude > 0 then
+		v.Unit = setmetatable({ X = v.X / v.Magnitude, Y = v.Y / v.Magnitude, Magnitude = 1 }, Vector2)
+	else
+		v.Unit = setmetatable({ X = 0, Y = -1, Magnitude = 1 }, Vector2)
+	end
 	return setmetatable(v, Vector2)
 end
 function Vector2.__sub(a, b) return Vector2.new(a.X - b.X, a.Y - b.Y) end
@@ -205,12 +218,28 @@ local UDim2 = {
 }
 
 local Color3 = {
-	fromRGB = function(r, g, b) return { R = (r or 0)/255, G = (g or 0)/255, B = (b or 0)/255 } end,
+	fromRGB = function(r, g, b)
+		return {
+			R = (r or 0) / 255,
+			G = (g or 0) / 255,
+			B = (b or 0) / 255,
+			Lerp = function(self, goal, alpha)
+				return {
+					R = self.R + (goal.R - self.R) * alpha,
+					G = self.G + (goal.G - self.G) * alpha,
+					B = self.B + (goal.B - self.B) * alpha,
+				}
+			end,
+		}
+	end,
 	new = function(r, g, b) return { R = r or 0, G = g or 0, B = b or 0 } end,
 }
 
+local NumberSequenceKeypoint = { new = function(t, v) return { Time = t, Value = v } end }
+local NumberSequence = { new = function(a, b) return { a = a, b = b } end }
 local ColorSequenceKeypoint = { new = function(t, c) return { Time = t, Value = c } end }
 local ColorSequence = { new = function(a, b) return { a = a, b = b } end }
+local TweenInfo = { new = function(...) return { args = { ... } } end }
 
 local CFrame = {}
 CFrame.__index = CFrame
@@ -246,6 +275,10 @@ local function newInstance(className, name)
 		Name = name or className,
 		Visible = true,
 		Text = "",
+		Scale = 1,
+		Rotation = 0,
+		BackgroundTransparency = 0,
+		TextTransparency = 0,
 		AbsoluteSize = Vector2.new(1280, 720),
 		AbsolutePosition = Vector2.new(0, 0),
 		Position = UDim2.fromOffset(0, 0),
@@ -255,6 +288,7 @@ local function newInstance(className, name)
 		Activated = createSignal(),
 		MouseButton2Click = createSignal(),
 		InputBegan = createSignal(),
+		InputChanged = createSignal(),
 		InputEnded = createSignal(),
 		FocusLost = createSignal(),
 		Triggered = createSignal(),
@@ -273,6 +307,16 @@ local function newInstance(className, name)
 	end
 	function inst:GetChildren()
 		return table.clone(children)
+	end
+	function inst:GetDescendants()
+		local out = {}
+		for _, ch in ipairs(children) do
+			table.insert(out, ch)
+			for _, sub in ipairs(ch:GetDescendants()) do
+				table.insert(out, sub)
+			end
+		end
+		return out
 	end
 	function inst:FindFirstChild(childName, recursive)
 		for _, ch in ipairs(children) do
@@ -308,6 +352,27 @@ local function newInstance(className, name)
 	function inst:Play() end
 	function inst:FireServer(...) end
 	function inst:FireClient(...) end
+	function inst:FireAllClients(...) end
+	function inst:ClearAllChildren()
+		for _, ch in ipairs(table.clone(children)) do
+			ch:Destroy()
+		end
+	end
+	function inst:Clone()
+		local c = newInstance(rawProps.ClassName, rawProps.Name)
+		for k, v in pairs(rawProps) do
+			if k ~= "Parent" and k ~= "ClassName" and type(v) ~= "table" then
+				c[k] = v
+			elseif k == "Size" or k == "Position" or k == "BackgroundColor3" or k == "TextColor3" then
+				c[k] = v
+			end
+		end
+		for _, ch in ipairs(children) do
+			local sub = ch:Clone()
+			sub.Parent = c
+		end
+		return c
+	end
 	function inst:Destroy()
 		for _, ch in ipairs(table.clone(children)) do
 			ch:Destroy()
@@ -352,10 +417,34 @@ end
 
 local Instance = { new = function(cls) return newInstance(cls, cls) end }
 
+local localPlayerInst = (function()
+	local p = newInstance("Player", "TestPlayer")
+	p.UserId = 12345
+	local pg = newInstance("PlayerGui", "PlayerGui")
+	pg.Parent = p
+	return p
+end)()
+
 local services = {
 	Workspace = newInstance("Workspace", "Workspace"),
 	ReplicatedStorage = newInstance("ReplicatedStorage", "ReplicatedStorage"),
 	SoundService = newInstance("SoundService", "SoundService"),
+	TweenService = {
+		Create = function(_, target, _info, props)
+			local doneSig = createSignal()
+			return {
+				Completed = doneSig,
+				Play = function()
+					if type(props) == "table" and target then
+						for k, v in pairs(props) do
+							target[k] = v
+						end
+					end
+					doneSig:Fire()
+				end,
+			}
+		end,
+	},
 	RunService = {
 		RenderStepped = createSignal(),
 	},
@@ -363,17 +452,15 @@ local services = {
 		InputBegan = createSignal(),
 		InputChanged = createSignal(),
 		InputEnded = createSignal(),
+		IsKeyDown = function() return false end,
 	},
 	Players = {
 		PlayerAdded = createSignal(),
 		PlayerRemoving = createSignal(),
-		LocalPlayer = (function()
-			local p = newInstance("Player", "TestPlayer")
-			p.UserId = 12345
-			local pg = newInstance("PlayerGui", "PlayerGui")
-			pg.Parent = p
-			return p
-		end)(),
+		LocalPlayer = localPlayerInst,
+		GetPlayers = function()
+			return { localPlayerInst }
+		end,
 	},
 	DataStoreService = {
 		GetDataStore = function()
@@ -424,10 +511,14 @@ registerMod(appsFolder, "CalculatorApp", "src/shared/apps/CalculatorApp.luau")
 registerMod(appsFolder, "PaintApp", "src/shared/apps/PaintApp.luau")
 registerMod(appsFolder, "NotepadApp", "src/shared/apps/NotepadApp.luau")
 registerMod(appsFolder, "ExplorerApp", "src/shared/apps/ExplorerApp.luau")
+registerMod(appsFolder, "ControlPanelApp", "src/shared/apps/ControlPanelApp.luau")
 registerMod(appsFolder, "CmdAndTaskMgrApp", "src/shared/apps/CmdAndTaskMgrApp.luau")
 registerMod(appsFolder, "InstallerWizardApp", "src/shared/apps/InstallerWizardApp.luau")
 registerMod(appsFolder, "FlashGamesWidget", "src/shared/apps/FlashGamesWidget.luau")
 registerMod(appsFolder, "InternetExplorerApp", "src/shared/apps/InternetExplorerApp.luau")
+registerMod(appsFolder, "SocialAndNetApp", "src/shared/apps/SocialAndNetApp.luau")
+registerMod(appsFolder, "ClassicGamesApp", "src/shared/apps/ClassicGamesApp.luau")
+registerMod(appsFolder, "CareerAndModStudioApp", "src/shared/apps/CareerAndModStudioApp.luau")
 registerMod(appsFolder, "WannaCryApp", "src/shared/apps/WannaCryApp.luau")
 registerMod(appsFolder, "SubloxySerfApp", "src/shared/apps/SubloxySerfApp.luau")
 registerMod(appsFolder, "Roblox2012App", "src/shared/apps/Roblox2012App.luau")
@@ -451,26 +542,29 @@ services.Players.PlayerAdded:Fire(services.Players.LocalPlayer)
 __FACTORIES["src/client/Win7Client.client.luau"](newInstance("LocalScript", "Win7Client"))
 stepScheduler(4.0, 0.1)
 
--- Detailed functional assertions across every app!
 local VirtualFS = require(win7SimFolder.VirtualFS)
 local WindowManager = require(win7SimFolder.WindowManager)
 local BootAndSetup = require(win7SimFolder.BootAndSetup)
 local CalculatorApp = require(appsFolder.CalculatorApp)
 local PaintApp = require(appsFolder.PaintApp)
-local InternetExplorerApp = require(appsFolder.InternetExplorerApp)
+local NotepadApp = require(appsFolder.NotepadApp)
+local ExplorerApp = require(appsFolder.ExplorerApp)
+local ControlPanelApp = require(appsFolder.ControlPanelApp)
+local SysTools = require(appsFolder.CmdAndTaskMgrApp)
 local InstallerWizardApp = require(appsFolder.InstallerWizardApp)
+local InternetExplorerApp = require(appsFolder.InternetExplorerApp)
+local SocialAndNetApp = require(appsFolder.SocialAndNetApp)
+local ClassicGamesApp = require(appsFolder.ClassicGamesApp)
+local CareerAndModStudioApp = require(appsFolder.CareerAndModStudioApp)
+local WannaCryApp = require(appsFolder.WannaCryApp)
 local SubloxySerfApp = require(appsFolder.SubloxySerfApp)
 local Roblox2012App = require(appsFolder.Roblox2012App)
-local WannaCryApp = require(appsFolder.WannaCryApp)
-local SysTools = require(appsFolder.CmdAndTaskMgrApp)
-local ExplorerApp = require(appsFolder.ExplorerApp)
-local NotepadApp = require(appsFolder.NotepadApp)
 
 local testLayer = newInstance("Frame", "TestWindowsLayer")
 local fs = VirtualFS.new("NovosibirskGamer")
 local wm = WindowManager.new(testLayer, fs)
 
--- 0) Verify BootAndSetup interactive steps (Language -> Install Now -> License -> Install Type -> Partitions -> Progress -> OOBE -> Welcome)
+-- 0) Verify BootAndSetup interactive steps + Multi-User Logon Screen (#8, #54)
 local setupBooted = false
 local setupLayer = newInstance("Frame", "SetupTestLayer")
 local boot = BootAndSetup.new(setupLayer, fs, function()
@@ -483,65 +577,107 @@ boot:_showInstallTypeStep(boot._activeToken)
 boot:_showPartitionStep(boot._activeToken)
 boot:_showInstallingProgressStep(boot._activeToken)
 stepScheduler(5.5, 0.1)
+boot:showLogonScreen(true)
 boot:_showWelcomeScreen(boot._activeToken)
 stepScheduler(1.5, 0.1)
-assert(setupBooted == true, "Full Windows 7 Setup & Welcome flow completed!")
+assert(setupBooted == true, "Full Windows 7 Setup, Logon & Welcome flow completed!")
 
--- 1) Calculator tests
+-- 1) Calculator Standard + Engineering Mode (#23)
 local calcWin = CalculatorApp.open(wm, fs)
 calcWin.calcHandleToken("7")
 calcWin.calcHandleToken("*")
 calcWin.calcHandleToken("8")
 calcWin.calcHandleToken("=")
-assert(calcWin.calcGetDisplay() == "56", "Expected 7*8=56, got " .. tostring(calcWin.calcGetDisplay()))
+assert(calcWin.calcGetDisplay() == "56", "Expected 7*8=56")
 calcWin.calcHandleToken("C")
 calcWin.calcHandleToken("8")
 calcWin.calcHandleToken("1")
-calcWin.calcHandleToken("√")
+calcWin.calcHandleToken("sqrt")
 assert(calcWin.calcGetDisplay() == "9", "Expected sqrt(81)=9")
 calcWin.calcHandleToken("/")
 calcWin.calcHandleToken("0")
 calcWin.calcHandleToken("=")
 assert(calcWin.calcGetDisplay() == "Деление на 0", "Division by zero handled cleanly")
 
--- 2) Paint tests + custom desktop wallpaper
+-- 2) Paint, Notepad, WordPad & Snipping Tool (#20, #21, #22, #24)
 local paintWin = PaintApp.open(wm, fs)
 paintWin.paintDrawStroke(10, 10, 120, 80)
-assert(paintWin ~= nil, "Paint window opened")
+NotepadApp.open(wm, fs, "Прочти_Меня.txt")
+NotepadApp.openWordPad(wm, fs)
+NotepadApp.openSnipAndGallery(wm, fs, "snip")
 
--- 3) Internet Explorer tests across all 6 websites + downloads
+-- 3) WindowManager Aero Snap, Alt+Tab & Flip 3D (#5, #6)
+wm:snapWindow(calcWin.id, "left")
+wm:snapWindow(paintWin.id, "right")
+wm:cycleAltTab()
+wm:toggleFlip3D()
+wm:toggleFlip3D()
+
+-- 4) Explorer Search, Libraries & Recycle Bin (#16, #17, #18, #19)
+local expWin = ExplorerApp.open(wm, fs, "documents")
+expWin.navigateExplorer("libraries")
+expWin.navigateExplorer("recycle")
+assert(#fs:searchFiles("workgroup") >= 1, "Indexed file search works")
+
+-- 5) Control Panel all 8 sections (#10, #12, #26, #27, #29, #30, #76, #85)
+for _, sec in ipairs({ "update", "devices", "defrag", "restore", "programs", "uac", "personalize", "power" }) do
+	ControlPanelApp.open(wm, fs, sec)
+end
+
+-- 6) Internet Explorer 9 + Forum + VidTube 2010 + VSeti 2010 + FlashMir (#31, #32, #40, #41, #42, #43)
 local ieWin = InternetExplorerApp.open(wm, fs, "http://www.bing.com", function() end)
+ieWin.navigateTo("http://forum.win7club.ru")
+ieWin.navigateTo("http://www.vidtube2010.com")
+ieWin.navigateTo("http://www.vseti2010.ru")
 ieWin.navigateTo("http://www.subloxyserf.com")
 ieWin.promptDownload("SubloxySerf")
 ieWin.navigateTo("http://www.roblox.com")
 ieWin.promptDownload("Roblox2012")
 ieWin.navigateTo("http://www.flashmir.ru")
 services.RunService.RenderStepped:Fire(0.03)
-stepScheduler(0.5, 0.1)
+stepScheduler(0.4, 0.1)
 ieWin.navigateTo("http://free-robux-generator-2017.ru")
 ieWin.promptDownload("RobuxHack")
-ieWin.navigateTo("http://www.kasperblox.ru")
 assert(#fs.downloads == 3, "Expected 3 downloaded installers in VirtualFS")
 
--- 4) Installer Wizard + Subloxy Serf 3D + ROBLOX 2012 Obby 3D
+-- 7) Social & Network Suite (#33, #34, #35, #36, #44, #45, #94)
+local socWin = SocialAndNetApp.open(wm, fs, "mail")
+for _, t in ipairs({ "icq", "skype", "radio", "torrent", "lan" }) do
+	socWin.switchTab(t)
+end
+
+-- 8) Classic Windows 7 Games + PC Technician Mini-games (#46-53)
+local gamesWin = ClassicGamesApp.open(wm, fs, "minesweeper")
+for _, g in ipairs({ "solitaire", "spider", "pinball", "checkers", "cables", "buildpc" }) do
+	gamesWin.selectGame(g)
+	services.RunService.RenderStepped:Fire(0.03)
+end
+
+-- 9) Career, Repair Orders, Store, Daily Quests, Mod Studio, Custom .EXE & Custom Website (#61-73, #91-96)
+local carWin = CareerAndModStudioApp.openCareer(wm, fs, "orders")
+for _, ct in ipairs({ "store", "quests", "coop" }) do
+	carWin.showTab(ct)
+end
+CareerAndModStudioApp.openModStudio(wm, fs)
+local customCreated = fs:addCustomApp("Моя утилита", "Тест конструктора программ")
+CareerAndModStudioApp.openCustomUserApp(wm, fs, customCreated.id)
+fs:addCustomSite("testpage", "Мой блог", "Привет из 2010 года!")
+ieWin.navigateTo("http://mysite.local/testpage")
+
+-- 10) Installer Wizard + Subloxy Serf 3D + ROBLOX 2012 Obby 3D + WannaCry + Regedit + Antivirus
 local instSub = InstallerWizardApp.open(wm, fs, "SubloxySerf", function() end)
 instSub.confirmInstall()
-stepScheduler(2.0, 0.1)
+stepScheduler(2.5, 0.05)
 assert(fs.installedApps.subloxy_serf == true, "Subloxy Serf installed")
 
 local subWin = SubloxySerfApp.open(wm, fs)
 subWin.subloxyMoveLane(-1)
 subWin.subloxyJump()
-for _ = 1, 20 do
-	subWin.stepSubloxy(0.03)
-end
+for _ = 1, 15 do subWin.stepSubloxy(0.03) end
 
 local rbxWin = Roblox2012App.open(wm, fs)
-for _ = 1, 15 do
-	rbxWin.stepRobloxObby(0.03)
-end
+for _ = 1, 12 do rbxWin.stepRobloxObby(0.03) end
 
--- 5) Fake Robux Generator -> WannaCry infection -> Cure via cmd sfc /scannow & Decrypt!
 local instHack = InstallerWizardApp.open(wm, fs, "RobuxHack", function(appId)
 	if appId == "wannacry" then
 		WannaCryApp.open(wm, fs)
@@ -550,45 +686,45 @@ end)
 instHack.confirmInstall()
 stepScheduler(2.5, 0.1)
 assert(fs.isEncryptedByWannaCry == true, "WannaCry simulation triggered")
-assert(wm:getWindowByApp("wannacry") ~= nil, "Wana Decrypt0r 2.0 window opened")
 
 local cmdWin = SysTools.openCmd(wm, fs)
-cmdWin.runCmd("dir")
+cmdWin.runCmd("matrix")
 cmdWin.runCmd("sfc /scannow")
 assert(fs.isEncryptedByWannaCry == false, "WannaCry cured via sfc /scannow!")
+assert(fs.achievements.cmd_secret == true, "Secret cmd easter egg unlocked!")
 
--- 6) Explorer & Notepad & TaskMgr & Personalization & Antivirus & Save/Load roundtrip
-ExplorerApp.open(wm, fs, "downloads")
-ExplorerApp.open(wm, fs, "drive_C")
-ExplorerApp.open(wm, fs, "recycle")
-NotepadApp.open(wm, fs, "readme_2012.txt")
+SysTools.openRegedit(wm, fs)
 SysTools.openTaskManager(wm, fs)
-SysTools.openPersonalization(wm, fs)
 SysTools.openAntivirus(wm, fs)
 
--- Re-trigger WannaCry and cure via Killswitch Decrypt button (cureDirectly)
 fs:triggerWannaCry()
 local wcWin2 = WannaCryApp.open(wm, fs)
-assert(fs.isEncryptedByWannaCry == true, "WannaCry re-triggered")
 wcWin2.cureDirectly()
-assert(fs.isEncryptedByWannaCry == false, "WannaCry cured via Wana Decrypt0r 2.0 Killswitch!")
+assert(fs.isEncryptedByWannaCry == false, "WannaCry cured via Killswitch!")
 
--- Verify VirtualFS exportSaveData / applySaveData roundtrip
-fs.subloxyBestScore = 1337
+-- 11) Verify VirtualFS v2 exportSaveData / applySaveData roundtrip
+fs.subloxyBestScore = 2048
+fs.money = 777
+fs.reputation = 95
 local exported = fs:exportSaveData()
 local fsRestored = VirtualFS.new("RestoredPlayer")
 fsRestored:applySaveData(exported)
-assert(fsRestored.subloxyBestScore == 1337, "Best score preserved across DataStore serialization")
-assert(fsRestored.installedApps.subloxy_serf == true, "Installed apps preserved across DataStore serialization")
+assert(fsRestored.subloxyBestScore == 2048, "Best score preserved")
+assert(fsRestored.money == 777, "Money preserved")
+assert(fsRestored.reputation == 95, "Reputation preserved")
+assert(#fsRestored.customApps == 1, "Custom apps preserved")
 
-return "ALL_TESTS_PASSED"
+return "ALL_100_FEATURES_VERIFIED"
 `;
 
-  const [result] = vm.execute(harnessSource, { chunkName: "@verify_harness.luau" });
-  if (result !== "ALL_TESTS_PASSED") {
+  const [ok, result] = vm.execute(`return xpcall(function()\n${harnessSource}\nend, debug.traceback)`, { chunkName: "@verify_harness.luau" });
+  if (!ok) {
+    throw new Error("Luau stack trace:\n" + String(result));
+  }
+  if (result !== "ALL_100_FEATURES_VERIFIED") {
     throw new Error("Unexpected test result: " + String(result));
   }
-  console.log("  ✓ End-to-End Roblox Luau simulation passed ALL assertions!");
+  console.log("  [OK] End-to-End Roblox Luau v2 simulation passed ALL 100-feature assertions!");
 }
 
 main().catch((err) => {

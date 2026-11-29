@@ -171,7 +171,7 @@ function SubloxySerfApp.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 	scoreLbl.Size = UDim2.new(1, -12, 1, 0)
 	scoreLbl.Position = UDim2.fromOffset(6, 0)
 	scoreLbl.BackgroundTransparency = 1
-	scoreLbl.Text = "x1 ⭐ 000000"
+	scoreLbl.Text = "x1  000000"
 	scoreLbl.TextXAlignment = Enum.TextXAlignment.Right
 	scoreLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	scoreLbl.Font = Enum.Font.GothamBlack
@@ -191,7 +191,7 @@ function SubloxySerfApp.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 	coinLbl.Size = UDim2.new(1, -10, 1, 0)
 	coinLbl.Position = UDim2.fromOffset(5, 0)
 	coinLbl.BackgroundTransparency = 1
-	coinLbl.Text = "0 🪙"
+	coinLbl.Text = "0 МОНЕТ"
 	coinLbl.TextXAlignment = Enum.TextXAlignment.Right
 	coinLbl.TextColor3 = Color3.fromRGB(255, 224, 68)
 	coinLbl.Font = Enum.Font.GothamBlack
@@ -274,7 +274,7 @@ function SubloxySerfApp.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 		overlayMsg.Visible = false
 	end
 
-	UIHelpers.createAeroButton(overlayMsg, "▶ Забег заново!", UDim2.fromOffset(180, 36), UDim2.new(0.5, -90, 1, -48), function()
+	UIHelpers.createAeroButton(overlayMsg, "Забег заново", UDim2.fromOffset(180, 36), UDim2.new(0.5, -90, 1, -48), function()
 		restartGame()
 	end).Font = Enum.Font.GothamBold
 
@@ -335,15 +335,15 @@ function SubloxySerfApp.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 			return
 		end
 		paused = not paused
-		pauseBtn.Text = paused and "▶" or "II"
+		pauseBtn.Text = paused and ">" or "II"
 	end)
 
-	UIHelpers.createAeroButton(ctrlBar, "◄ Влево (A)", UDim2.fromOffset(92, 32), UDim2.fromOffset(8, 7), function()
+	UIHelpers.createAeroButton(ctrlBar, "Влево (A)", UDim2.fromOffset(92, 32), UDim2.fromOffset(8, 7), function()
 		moveLane(-1)
 	end).TextSize = 13
-	UIHelpers.createAeroButton(ctrlBar, "▲ Прыжок (W)", UDim2.fromOffset(104, 32), UDim2.fromOffset(104, 7), doJump).TextSize = 13
-	UIHelpers.createAeroButton(ctrlBar, "🛹 Доска (E)", UDim2.fromOffset(96, 32), UDim2.fromOffset(212, 7), activateHoverboard).TextSize = 13
-	UIHelpers.createAeroButton(ctrlBar, "Вправо (D) ►", UDim2.fromOffset(96, 32), UDim2.fromOffset(312, 7), function()
+	UIHelpers.createAeroButton(ctrlBar, "Прыжок (W)", UDim2.fromOffset(104, 32), UDim2.fromOffset(104, 7), doJump).TextSize = 13
+	UIHelpers.createAeroButton(ctrlBar, "Доска (E)", UDim2.fromOffset(96, 32), UDim2.fromOffset(212, 7), activateHoverboard).TextSize = 13
+	UIHelpers.createAeroButton(ctrlBar, "Вправо (D)", UDim2.fromOffset(96, 32), UDim2.fromOffset(312, 7), function()
 		moveLane(1)
 	end).TextSize = 13
 
@@ -500,11 +500,14 @@ function SubloxySerfApp.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 						if finalScore > fs.subloxyBestScore then
 							fs.subloxyBestScore = finalScore
 						end
+						if finalScore >= 1000 then
+							fs:unlockAchievement("subloxy_1000")
+						end
 						if onScoreSync then
 							pcall(onScoreSync)
 						end
 						overTitle.Text = string.format(
-							"💥 СТОЛКНОВЕНИЕ!\nСчёт: %06d  |  Рекорд: %06d\nСобрано монет: %d 🪙",
+							"СТОЛКНОВЕНИЕ!\nСчёт: %06d  |  Рекорд: %06d\nСобрано монет: %d",
 							finalScore,
 							fs.subloxyBestScore,
 							runCoins
@@ -523,8 +526,8 @@ function SubloxySerfApp.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 			end
 		end
 
-		scoreLbl.Text = string.format("x%d ⭐ %06d", mult, math.floor(score))
-		coinLbl.Text = string.format("%d 🪙", runCoins)
+		scoreLbl.Text = string.format("x%d  %06d", mult, math.floor(score))
+		coinLbl.Text = string.format("%d МОНЕТ", runCoins)
 	end
 
 	rsConn = RunService.RenderStepped:Connect(stepSimulation)

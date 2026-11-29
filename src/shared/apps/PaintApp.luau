@@ -1,5 +1,6 @@
 --!nonstrict
--- Графический редактор Paint из Windows 7 (ленточный интерфейс Ribbon, кисти, фигуры, заливка, обои рабочего стола!)
+-- Графический редактор Windows 7 Paint (mspaint.exe) с лентой Ribbon
+-- Кисти, аэрограф, фигуры, ластик, сохранение в PNG/BMP в библиотеку «Изображения» и установка обоев
 
 local UserInputService = game:GetService("UserInputService")
 local UIHelpers = require(script.Parent.Parent.UIHelpers)
@@ -23,11 +24,7 @@ local PALETTE = {
 	Color3.fromRGB(185, 122, 87),
 	Color3.fromRGB(255, 174, 201),
 	Color3.fromRGB(255, 201, 14),
-	Color3.fromRGB(239, 228, 176),
-	Color3.fromRGB(181, 230, 29),
 	Color3.fromRGB(153, 217, 234),
-	Color3.fromRGB(112, 146, 190),
-	Color3.fromRGB(200, 191, 231),
 }
 
 function PaintApp.open(wm: any, fs: any)
@@ -37,437 +34,318 @@ function PaintApp.open(wm: any, fs: any)
 		return existing
 	end
 
-	local moveConn: RBXScriptConnection? = nil
-	local upConn: RBXScriptConnection? = nil
-
 	local win = wm:createWindow({
 		id = "app_paint",
 		appId = "paint",
 		title = "Безымянный — Paint",
 		iconType = "paint",
+		width = 736,
+		height = 492,
 		processName = "mspaint.exe",
-		width = 680,
-		height = 460,
-		onClose = function()
-			if moveConn then
-				moveConn:Disconnect()
-			end
-			if upConn then
-				upConn:Disconnect()
-			end
-		end,
 	})
 
 	local root = win.content
-	root.BackgroundColor3 = Color3.fromRGB(206, 218, 234)
+	root.BackgroundColor3 = Color3.fromRGB(207, 219, 235)
 
-	-- Верхняя полоска вкладок Paint (Синяя кнопка меню + Главная | Вид)
-	local topTabs = Instance.new("Frame")
-	topTabs.Size = UDim2.new(1, 0, 0, 24)
-	topTabs.BackgroundColor3 = Color3.fromRGB(230, 238, 248)
-	topTabs.BorderSizePixel = 0
-	topTabs.Parent = root
-
-	local blueFileBtn = Instance.new("Frame")
-	blueFileBtn.Size = UDim2.fromOffset(48, 20)
-	blueFileBtn.Position = UDim2.fromOffset(4, 2)
-	blueFileBtn.BackgroundColor3 = Color3.fromRGB(36, 124, 214)
-	blueFileBtn.BorderSizePixel = 0
-	blueFileBtn.Parent = topTabs
-	UIHelpers.addCorner(blueFileBtn, 3)
-
-	local fileIcon = Instance.new("TextLabel")
-	fileIcon.Size = UDim2.fromScale(1, 1)
-	fileIcon.BackgroundTransparency = 1
-	fileIcon.Text = "📋▼"
-	fileIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
-	fileIcon.Font = Enum.Font.SourceSansBold
-	fileIcon.TextSize = 13
-	fileIcon.Parent = blueFileBtn
-
-	local homeTab = Instance.new("TextLabel")
-	homeTab.Size = UDim2.fromOffset(72, 22)
-	homeTab.Position = UDim2.fromOffset(58, 2)
-	homeTab.BackgroundColor3 = Color3.fromRGB(246, 250, 255)
-	homeTab.BorderSizePixel = 0
-	homeTab.Text = "Главная"
-	homeTab.TextColor3 = Color3.fromRGB(24, 48, 86)
-	homeTab.Font = Enum.Font.SourceSansSemibold
-	homeTab.TextSize = 14
-	homeTab.Parent = topTabs
-	UIHelpers.addCorner(homeTab, 3)
-
-	-- Лента инструментов Ribbon (72 px)
 	local ribbon = Instance.new("Frame")
 	ribbon.Size = UDim2.new(1, 0, 0, 74)
-	ribbon.Position = UDim2.fromOffset(0, 24)
-	ribbon.BackgroundColor3 = Color3.fromRGB(244, 248, 254)
+	ribbon.BackgroundColor3 = Color3.fromRGB(238, 244, 252)
 	ribbon.BorderSizePixel = 0
 	ribbon.Parent = root
-	UIHelpers.addGradient(ribbon, Color3.fromRGB(250, 252, 255), Color3.fromRGB(225, 235, 248), 90)
-	UIHelpers.addStroke(ribbon, Color3.fromRGB(178, 194, 214), 1)
+	UIHelpers.addGradient(ribbon, Color3.fromRGB(248, 252, 255), Color3.fromRGB(218, 229, 244), 90)
+	UIHelpers.addStroke(ribbon, Color3.fromRGB(170, 186, 206), 1)
 
-	local currentTool = "brush" -- brush | eraser | fill | line | rect | circle
-	local currentColor = Color3.fromRGB(0, 0, 0)
-	local brushSize = 6
+	local currentTool = "brush" -- brush | airbrush | eraser | line | rect | fill
+	local currentColor = PALETTE[8]
+	local brushThickness = 6
 	local canvasBgColor = Color3.fromRGB(255, 255, 255)
-	local strokesHistory = {} -- { instances = {...}, data = {...} }
-	local serializedStrokes = {} -- Для установки на обои рабочего стола!
+	local strokeHistory = {}
+	local normalizedStrokes = {}
 
-	-- Холст
-	local workspaceBg = Instance.new("Frame")
-	workspaceBg.Size = UDim2.new(1, 0, 1, -122)
-	workspaceBg.Position = UDim2.fromOffset(0, 98)
-	workspaceBg.BackgroundColor3 = Color3.fromRGB(196, 208, 224)
-	workspaceBg.BorderSizePixel = 0
-	workspaceBg.ClipsDescendants = true
-	workspaceBg.Parent = root
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.Size = UDim2.new(1, -16, 0, 20)
+	statusLbl.Position = UDim2.new(0, 8, 1, -21)
+	statusLbl.BackgroundTransparency = 1
+	statusLbl.Text = "Холст: 690 x 370 пикс. | Инструмент: Кисть | Сохранение в PNG / BMP"
+	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statusLbl.TextColor3 = Color3.fromRGB(52, 66, 86)
+	statusLbl.Font = Enum.Font.SourceSans
+	statusLbl.TextSize = 13
+	statusLbl.Parent = root
 
-	local canvas = Instance.new("Frame")
-	canvas.Name = "PaintCanvas"
-	canvas.Size = UDim2.new(1, -24, 1, -20)
-	canvas.Position = UDim2.fromOffset(12, 10)
-	canvas.BackgroundColor3 = canvasBgColor
-	canvas.BorderSizePixel = 0
-	canvas.ClipsDescendants = true
-	canvas.Active = true
-	canvas.Parent = workspaceBg
-	UIHelpers.addStroke(canvas, Color3.fromRGB(110, 124, 142), 1)
-
-	-- Строка состояния снизу
-	local statusBar = Instance.new("Frame")
-	statusBar.Size = UDim2.new(1, 0, 0, 24)
-	statusBar.Position = UDim2.new(0, 0, 1, -24)
-	statusBar.BackgroundColor3 = Color3.fromRGB(234, 240, 248)
-	statusBar.BorderSizePixel = 0
-	statusBar.Parent = root
-
-	local statusTxt = Instance.new("TextLabel")
-	statusTxt.Size = UDim2.new(1, -16, 1, 0)
-	statusTxt.Position = UDim2.fromOffset(8, 0)
-	statusTxt.BackgroundTransparency = 1
-	statusTxt.Text = "Кисть (6 пкс) | Рисуйте мышью по холсту или нажмите «Обои ПК», чтобы поставить рисунок на рабочий стол!"
-	statusTxt.TextXAlignment = Enum.TextXAlignment.Left
-	statusTxt.TextColor3 = Color3.fromRGB(44, 56, 74)
-	statusTxt.Font = Enum.Font.SourceSans
-	statusTxt.TextSize = 13
-	statusTxt.Parent = statusBar
-
-	-- Кнопки инструментов на ленте
-	local toolButtons = {}
-	local toolsList = {
-		{ id = "brush", label = "🖌️ Кисть", x = 8, y = 6, w = 68 },
-		{ id = "eraser", label = "🧽 Ластик", x = 8, y = 38, w = 68 },
-		{ id = "fill", label = "🪣 Заливка", x = 80, y = 6, w = 74 },
-		{ id = "line", label = "📏 Линия", x = 80, y = 38, w = 74 },
-		{ id = "rect", label = "▭ Рамка", x = 158, y = 6, w = 68 },
-		{ id = "circle", label = "◯ Круг", x = 158, y = 38, w = 68 },
+	local tools = {
+		{ id = "brush", label = "Кисть" },
+		{ id = "airbrush", label = "Спрей" },
+		{ id = "eraser", label = "Ластик" },
+		{ id = "line", label = "Линия" },
+		{ id = "rect", label = "Фигура" },
+		{ id = "fill", label = "Заливка" },
 	}
 
-	local function refreshToolSelection()
-		for _, tb in ipairs(toolButtons) do
-			local active = (tb.id == currentTool)
-			tb.btn.BackgroundColor3 = active and Color3.fromRGB(255, 232, 166) or Color3.fromRGB(244, 248, 255)
-			tb.stroke.Color = active and Color3.fromRGB(224, 158, 36) or Color3.fromRGB(168, 184, 204)
-		end
-	end
-
-	for _, t in ipairs(toolsList) do
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.fromOffset(t.w, 26)
-		b.Position = UDim2.fromOffset(t.x, t.y)
-		b.BorderSizePixel = 0
-		b.Text = t.label
-		b.TextColor3 = Color3.fromRGB(24, 34, 48)
-		b.Font = Enum.Font.SourceSans
-		b.TextSize = 14
-		b.Parent = ribbon
-		UIHelpers.addCorner(b, 3)
-		local st = UIHelpers.addStroke(b, Color3.fromRGB(168, 184, 204), 1)
-		table.insert(toolButtons, { id = t.id, btn = b, stroke = st })
-
-		b.Activated:Connect(function()
-			SoundFX.playClick()
-			currentTool = t.id
-			refreshToolSelection()
-			statusTxt.Text = "Инструмент: " .. t.label .. " | Толщина: " .. tostring(brushSize) .. " пкс"
-		end)
-	end
-	refreshToolSelection()
-
-	-- Выбор толщины кисти
-	local sizeButtons = {}
-	local sizes = { 3, 6, 12, 20 }
-	for idx, sz in ipairs(sizes) do
-		local sb = Instance.new("TextButton")
-		sb.Size = UDim2.fromOffset(30, 26)
-		sb.Position = UDim2.fromOffset(234 + ((idx - 1) % 2) * 34, (idx <= 2) and 6 or 38)
-		sb.BackgroundColor3 = (sz == brushSize) and Color3.fromRGB(255, 232, 166) or Color3.fromRGB(244, 248, 255)
-		sb.BorderSizePixel = 0
-		sb.Text = tostring(sz)
-		sb.TextColor3 = Color3.fromRGB(24, 34, 48)
-		sb.Font = Enum.Font.SourceSansSemibold
-		sb.TextSize = 13
-		sb.Parent = ribbon
-		UIHelpers.addCorner(sb, 3)
-		UIHelpers.addStroke(sb, Color3.fromRGB(168, 184, 204), 1)
-		table.insert(sizeButtons, { sz = sz, btn = sb })
-
-		sb.Activated:Connect(function()
-			SoundFX.playClick()
-			brushSize = sz
-			for _, item in ipairs(sizeButtons) do
-				item.btn.BackgroundColor3 = (item.sz == sz) and Color3.fromRGB(255, 232, 166) or Color3.fromRGB(244, 248, 255)
+	local toolBtns = {}
+	for idx, t in ipairs(tools) do
+		local col = math.floor((idx - 1) / 2)
+		local row = (idx - 1) % 2
+		local b = UIHelpers.createAeroButton(
+			ribbon,
+			t.label,
+			UDim2.fromOffset(66, 26),
+			UDim2.fromOffset(8 + col * 70, 8 + row * 30),
+			function()
+				currentTool = t.id
+				statusLbl.Text = "Активный инструмент: " .. t.label
+				for _, tb in ipairs(toolBtns) do
+					tb.btn.TextColor3 = (tb.id == currentTool) and Color3.fromRGB(0, 88, 184) or Color3.fromRGB(24, 32, 44)
+					tb.btn.Font = (tb.id == currentTool) and Enum.Font.SourceSansBold or Enum.Font.SourceSans
+				end
 			end
-			statusTxt.Text = "Толщина линии изменена: " .. tostring(sz) .. " пкс"
-		end)
+		)
+		b.TextSize = 13
+		if t.id == "brush" then
+			b.TextColor3 = Color3.fromRGB(0, 88, 184)
+			b.Font = Enum.Font.SourceSansBold
+		end
+		table.insert(toolBtns, { id = t.id, btn = b })
 	end
 
-	-- Превью активного Цвета 1 + Палитра 20 цветов
-	local activeSwatch = Instance.new("Frame")
-	activeSwatch.Size = UDim2.fromOffset(34, 54)
-	activeSwatch.Position = UDim2.fromOffset(308, 8)
-	activeSwatch.BackgroundColor3 = currentColor
-	activeSwatch.BorderSizePixel = 0
-	activeSwatch.Parent = ribbon
-	UIHelpers.addCorner(activeSwatch, 3)
-	UIHelpers.addStroke(activeSwatch, Color3.fromRGB(92, 112, 136), 1.5)
+	local sizes = { { px = 3, label = "Тонко" }, { px = 6, label = "Средне" }, { px = 12, label = "Широко" } }
+	for idx, sz in ipairs(sizes) do
+		local sb = UIHelpers.createAeroButton(
+			ribbon,
+			sz.label,
+			UDim2.fromOffset(54, 18),
+			UDim2.fromOffset(222, 6 + (idx - 1) * 21),
+			function()
+				brushThickness = sz.px
+				statusLbl.Text = "Толщина линии: " .. tostring(sz.px) .. " пикс."
+			end
+		)
+		sb.TextSize = 12
+	end
+
+	local activeSw = Instance.new("Frame")
+	activeSw.Size = UDim2.fromOffset(26, 52)
+	activeSw.Position = UDim2.fromOffset(284, 10)
+	activeSw.BackgroundColor3 = currentColor
+	activeSw.BorderSizePixel = 0
+	activeSw.Parent = ribbon
+	UIHelpers.addCorner(activeSw, 3)
+	UIHelpers.addStroke(activeSw, Color3.fromRGB(68, 82, 102), 1.4)
 
 	for idx, col in ipairs(PALETTE) do
-		local colIdx = (idx - 1) % 10
-		local rowIdx = math.floor((idx - 1) / 10)
-		local cb = Instance.new("TextButton")
-		cb.Size = UDim2.fromOffset(18, 18)
-		cb.Position = UDim2.fromOffset(348 + colIdx * 20, 12 + rowIdx * 22)
-		cb.BackgroundColor3 = col
-		cb.BorderSizePixel = 0
-		cb.Text = ""
-		cb.Parent = ribbon
-		UIHelpers.addCorner(cb, 2)
-		UIHelpers.addStroke(cb, Color3.fromRGB(140, 152, 168), 1)
-
-		cb.Activated:Connect(function()
+		local r = (idx <= 8) and 0 or 1
+		local c = ((idx - 1) % 8)
+		local sw = Instance.new("TextButton")
+		sw.Size = UDim2.fromOffset(18, 18)
+		sw.Position = UDim2.fromOffset(316 + c * 21, 12 + r * 22)
+		sw.BackgroundColor3 = col
+		sw.BorderSizePixel = 0
+		sw.Text = ""
+		sw.Parent = ribbon
+		UIHelpers.addCorner(sw, 2)
+		UIHelpers.addStroke(sw, Color3.fromRGB(118, 128, 142), 1)
+		sw.Activated:Connect(function()
 			SoundFX.playClick()
 			currentColor = col
-			activeSwatch.BackgroundColor3 = col
+			activeSw.BackgroundColor3 = col
 			if currentTool == "eraser" then
 				currentTool = "brush"
-				refreshToolSelection()
 			end
 		end)
 	end
 
-	-- Действия: Отменить, Очистить, Обои ПК
-	UIHelpers.createAeroButton(ribbon, "↩ Отмена", UDim2.fromOffset(66, 26), UDim2.fromOffset(554, 6), function()
-		local last = table.remove(strokesHistory)
-		if last then
-			for _, inst in ipairs(last.instances) do
-				if inst and inst.Parent then
-					inst:Destroy()
-				end
-			end
-			if last.serializedCount then
-				for _ = 1, last.serializedCount do
-					table.remove(serializedStrokes)
-				end
-			end
-		end
-	end).TextSize = 13
+	local canvasBorder = Instance.new("Frame")
+	canvasBorder.Size = UDim2.new(1, -24, 1, -104)
+	canvasBorder.Position = UDim2.fromOffset(12, 80)
+	canvasBorder.BackgroundColor3 = canvasBgColor
+	canvasBorder.BorderSizePixel = 0
+	canvasBorder.ClipsDescendants = true
+	canvasBorder.Active = true
+	canvasBorder.Parent = root
+	UIHelpers.addStroke(canvasBorder, Color3.fromRGB(132, 148, 168), 1)
 
-	UIHelpers.createAeroButton(ribbon, "🗑 Сброс", UDim2.fromOffset(54, 26), UDim2.fromOffset(622, 6), function()
-		for _, ch in ipairs(canvas:GetChildren()) do
-			if not ch:IsA("UIStroke") then
+	-- Кнопки сохранения PNG / BMP, отмены, очистки и обоев (#21, #58)
+	local savePngBtn = UIHelpers.createAeroButton(ribbon, "Сохранить PNG", UDim2.fromOffset(104, 24), UDim2.fromOffset(490, 6), function()
+		local fname = "Рисунок_" .. tostring(#fs.pictures + 1)
+		fs:savePicture(fname, "PNG", "Рисунок из Paint (PNG)", table.clone(normalizedStrokes), canvasBgColor)
+		win:setTitle(fname .. ".png — Paint")
+		statusLbl.Text = "Файл сохранён в библиотеку «Изображения»: " .. fname .. ".png"
+	end)
+	savePngBtn.TextSize = 12
+
+	local saveBmpBtn = UIHelpers.createAeroButton(ribbon, "Сохранить BMP", UDim2.fromOffset(104, 24), UDim2.fromOffset(598, 6), function()
+		local fname = "Рисунок_" .. tostring(#fs.pictures + 1)
+		fs:savePicture(fname, "BMP", "Точечный рисунок 24-бит (BMP)", table.clone(normalizedStrokes), canvasBgColor)
+		win:setTitle(fname .. ".bmp — Paint")
+		statusLbl.Text = "Файл сохранён в формате 24-разрядного рисунка BMP: " .. fname .. ".bmp"
+	end)
+	saveBmpBtn.TextSize = 12
+
+	local undoBtn = UIHelpers.createAeroButton(ribbon, "Отменить", UDim2.fromOffset(72, 24), UDim2.fromOffset(490, 36), function()
+		local last = table.remove(strokeHistory)
+		table.remove(normalizedStrokes)
+		if last and last.Parent then
+			last:Destroy()
+		end
+	end)
+	undoBtn.TextSize = 12
+
+	local clearBtn = UIHelpers.createAeroButton(ribbon, "Очистить", UDim2.fromOffset(68, 24), UDim2.fromOffset(566, 36), function()
+		for _, ch in ipairs(canvasBorder:GetChildren()) do
+			if ch:IsA("Frame") then
 				ch:Destroy()
 			end
 		end
-		strokesHistory = {}
-		serializedStrokes = {}
+		strokeHistory = {}
+		normalizedStrokes = {}
 		canvasBgColor = Color3.fromRGB(255, 255, 255)
-		canvas.BackgroundColor3 = canvasBgColor
-		statusTxt.Text = "Холст полностью очищен."
-	end).TextSize = 13
+		canvasBorder.BackgroundColor3 = canvasBgColor
+	end)
+	clearBtn.TextSize = 12
 
-	UIHelpers.createAeroButton(ribbon, "🖼️ Сделать обоями ПК", UDim2.fromOffset(122, 26), UDim2.fromOffset(554, 38), function()
-		fs:setCustomPaintWallpaper(canvasBgColor, serializedStrokes)
-		SoundFX.playSuccess()
-		statusTxt.Text = "✓ Ваш рисунок установлен как обои рабочего стола Windows 7!"
-	end).TextSize = 12
-
-	-- Функции рисования сегментов и фигур
-	local function createSegment(parent: Frame, p0: Vector2, p1: Vector2, color: Color3, thickness: number): Frame
-		local diff = p1 - p0
-		local dist = diff.Magnitude
-		local seg = Instance.new("Frame")
-		seg.BorderSizePixel = 0
-		seg.BackgroundColor3 = color
-		if dist < 1 then
-			seg.AnchorPoint = Vector2.new(0.5, 0.5)
-			seg.Position = UDim2.fromOffset(p0.X, p0.Y)
-			seg.Size = UDim2.fromOffset(thickness, thickness)
-			UIHelpers.addCorner(seg, 999)
-		else
-			local mid = (p0 + p1) * 0.5
-			local angle = math.deg(math.atan2(diff.Y, diff.X))
-			seg.AnchorPoint = Vector2.new(0.5, 0.5)
-			seg.Position = UDim2.fromOffset(mid.X, mid.Y)
-			seg.Size = UDim2.fromOffset(dist + thickness * 0.6, thickness)
-			seg.Rotation = angle
-			UIHelpers.addCorner(seg, 999)
+	local wallBtn = UIHelpers.createAeroButton(ribbon, "На обои", UDim2.fromOffset(64, 24), UDim2.fromOffset(638, 36), function()
+		fs.customWallpaperBg = canvasBgColor
+		local copy = {}
+		for _, s in ipairs(normalizedStrokes) do
+			table.insert(copy, table.clone(s))
 		end
-		seg.Parent = parent
-		return seg
+		if #copy == 0 then
+			table.insert(copy, { x = 0.5, y = 0.5, w = 0.001, h = 0.001, rot = 0, col = canvasBgColor })
+		end
+		fs.customWallpaperStrokes = copy
+		fs:emitChanged("wallpaper")
+		SoundFX.playSuccess()
+		statusLbl.Text = "Изображение установлено фоновым рисунком рабочего стола Windows 7."
+	end)
+	wallBtn.TextSize = 12
+
+	local function drawSegment(p0: Vector2, p1: Vector2, color: Color3, thickness: number)
+		local cSize = canvasBorder.AbsoluteSize
+		if cSize.X < 10 or cSize.Y < 10 then
+			cSize = Vector2.new(690, 370)
+		end
+		local diff = p1 - p0
+		local dist = math.max(thickness, diff.Magnitude)
+		local mid = (p0 + p1) * 0.5
+		local angle = math.deg(math.atan2(diff.Y, diff.X))
+
+		local seg = Instance.new("Frame")
+		seg.Size = UDim2.fromOffset(dist + thickness * 0.4, thickness)
+		seg.Position = UDim2.fromOffset(mid.X, mid.Y)
+		seg.AnchorPoint = Vector2.new(0.5, 0.5)
+		seg.Rotation = angle
+		seg.BackgroundColor3 = color
+		seg.BorderSizePixel = 0
+		seg.Parent = canvasBorder
+		UIHelpers.addCorner(seg, 99)
+
+		table.insert(strokeHistory, seg)
+		table.insert(normalizedStrokes, {
+			x = mid.X / cSize.X,
+			y = mid.Y / cSize.Y,
+			w = (dist + thickness * 0.4) / cSize.X,
+			h = math.max(0.006, thickness / cSize.Y),
+			rot = angle,
+			col = color,
+		})
+	end
+
+	local function drawRectShape(p0: Vector2, p1: Vector2, color: Color3)
+		local cSize = canvasBorder.AbsoluteSize
+		if cSize.X < 10 then cSize = Vector2.new(690, 370) end
+		local minX = math.min(p0.X, p1.X)
+		local minY = math.min(p0.Y, p1.Y)
+		local w = math.max(6, math.abs(p1.X - p0.X))
+		local h = math.max(6, math.abs(p1.Y - p0.Y))
+
+		local r = Instance.new("Frame")
+		r.Size = UDim2.fromOffset(w, h)
+		r.Position = UDim2.fromOffset(minX + w * 0.5, minY + h * 0.5)
+		r.AnchorPoint = Vector2.new(0.5, 0.5)
+		r.BackgroundColor3 = color
+		r.BorderSizePixel = 0
+		r.Parent = canvasBorder
+		table.insert(strokeHistory, r)
+		table.insert(normalizedStrokes, {
+			x = (minX + w * 0.5) / cSize.X,
+			y = (minY + h * 0.5) / cSize.Y,
+			w = w / cSize.X,
+			h = h / cSize.Y,
+			rot = 0,
+			col = color,
+		})
 	end
 
 	local isDrawing = false
 	local startPt = Vector2.zero
 	local lastPt = Vector2.zero
-	local currentBatch: { Instance } = {}
-	local currentSerializedCount = 0
-	local previewShape: Frame? = nil
 
-	local function toCanvasLocal(screenPos: Vector2): Vector2
-		local absPos = canvas.AbsolutePosition
-		local absSize = canvas.AbsoluteSize
-		return Vector2.new(
-			math.clamp(screenPos.X - absPos.X, 0, math.max(1, absSize.X)),
-			math.clamp(screenPos.Y - absPos.Y, 0, math.max(1, absSize.Y))
-		)
+	local function toLocal(inputPos: Vector3): Vector2
+		local abs = canvasBorder.AbsolutePosition
+		return Vector2.new(inputPos.X - abs.X, inputPos.Y - abs.Y)
 	end
 
-	local function recordNormalizedSegment(p0: Vector2, p1: Vector2, col: Color3, thick: number)
-		local absSize = canvas.AbsoluteSize
-		local cw = math.max(1, absSize.X)
-		local ch = math.max(1, absSize.Y)
-		if #serializedStrokes < 800 then
-			table.insert(serializedStrokes, {
-				kind = "seg",
-				x0 = p0.X / cw,
-				y0 = p0.Y / ch,
-				x1 = p1.X / cw,
-				y1 = p1.Y / ch,
-				color = col,
-				thickness = thick,
-			})
-			currentSerializedCount += 1
-		end
-	end
-
-	canvas.InputBegan:Connect(function(input)
-		if
-			input.UserInputType ~= Enum.UserInputType.MouseButton1
-			and input.UserInputType ~= Enum.UserInputType.Touch
-		then
-			return
-		end
-		wm:focusWindow(win.id)
-		local pt = toCanvasLocal(Vector2.new(input.Position.X, input.Position.Y))
-
-		if currentTool == "fill" then
-			canvasBgColor = currentColor
-			canvas.BackgroundColor3 = canvasBgColor
-			SoundFX.playClick()
-			statusTxt.Text = "Холст залит выбранным цветом."
-			return
-		end
-
-		isDrawing = true
-		startPt = pt
-		lastPt = pt
-		currentBatch = {}
-		currentSerializedCount = 0
-
-		if currentTool == "brush" or currentTool == "eraser" then
-			local drawCol = (currentTool == "eraser") and canvasBgColor or currentColor
-			local drawThick = (currentTool == "eraser") and (brushSize * 2) or brushSize
-			local dot = createSegment(canvas, pt, pt, drawCol, drawThick)
-			table.insert(currentBatch, dot)
-			recordNormalizedSegment(pt, pt, drawCol, drawThick)
-		else
-			local shp = Instance.new("Frame")
-			shp.Position = UDim2.fromOffset(pt.X, pt.Y)
-			shp.Size = UDim2.fromOffset(2, 2)
-			shp.BackgroundTransparency = (currentTool == "line") and 0 or 1
-			shp.BackgroundColor3 = currentColor
-			shp.BorderSizePixel = 0
-			shp.Parent = canvas
-			if currentTool == "rect" then
-				UIHelpers.addStroke(shp, currentColor, math.max(2, math.floor(brushSize * 0.6)))
-			elseif currentTool == "circle" then
-				UIHelpers.addCorner(shp, 999)
-				UIHelpers.addStroke(shp, currentColor, math.max(2, math.floor(brushSize * 0.6)))
+	canvasBorder.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local pt = toLocal(input.Position)
+			if currentTool == "fill" then
+				SoundFX.playClick()
+				canvasBgColor = currentColor
+				canvasBorder.BackgroundColor3 = currentColor
+				return
 			end
-			previewShape = shp
+			isDrawing = true
+			startPt = pt
+			lastPt = pt
+			if currentTool == "brush" or currentTool == "eraser" or currentTool == "airbrush" then
+				local col = (currentTool == "eraser") and canvasBgColor or currentColor
+				local th = (currentTool == "eraser") and (brushThickness * 2.2) or brushThickness
+				drawSegment(pt, pt, col, th)
+			end
 		end
 	end)
 
-	moveConn = UserInputService.InputChanged:Connect(function(input)
-		if not isDrawing then
+	local moveConn = UserInputService.InputChanged:Connect(function(input)
+		if not isDrawing or not win.frame or not win.frame.Parent then
 			return
 		end
-		if
-			input.UserInputType ~= Enum.UserInputType.MouseMovement
-			and input.UserInputType ~= Enum.UserInputType.Touch
-		then
-			return
-		end
-		local pt = toCanvasLocal(Vector2.new(input.Position.X, input.Position.Y))
-		if currentTool == "brush" or currentTool == "eraser" then
-			if (pt - lastPt).Magnitude >= 2 then
-				local drawCol = (currentTool == "eraser") and canvasBgColor or currentColor
-				local drawThick = (currentTool == "eraser") and (brushSize * 2) or brushSize
-				local seg = createSegment(canvas, lastPt, pt, drawCol, drawThick)
-				table.insert(currentBatch, seg)
-				recordNormalizedSegment(lastPt, pt, drawCol, drawThick)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			local pt = toLocal(input.Position)
+			if currentTool == "brush" or currentTool == "eraser" then
+				local col = (currentTool == "eraser") and canvasBgColor or currentColor
+				local th = (currentTool == "eraser") and (brushThickness * 2.2) or brushThickness
+				drawSegment(lastPt, pt, col, th)
+				lastPt = pt
+			elseif currentTool == "airbrush" then
+				for i = 1, 3 do
+					local jitter = Vector2.new((i - 2) * brushThickness, ((i * 7) % 5 - 2) * 3)
+					drawSegment(pt + jitter, pt + jitter, currentColor, 2.5)
+				end
 				lastPt = pt
 			end
-		elseif previewShape then
-			if currentTool == "line" then
-				previewShape:Destroy()
-				previewShape = createSegment(canvas, startPt, pt, currentColor, brushSize)
-			else
-				local minX = math.min(startPt.X, pt.X)
-				local minY = math.min(startPt.Y, pt.Y)
-				local w = math.max(2, math.abs(pt.X - startPt.X))
-				local h = math.max(2, math.abs(pt.Y - startPt.Y))
-				previewShape.Position = UDim2.fromOffset(minX, minY)
-				previewShape.Size = UDim2.fromOffset(w, h)
-			end
-			lastPt = pt
 		end
 	end)
 
-	upConn = UserInputService.InputEnded:Connect(function(input)
-		if not isDrawing then
-			return
+	local endConn = UserInputService.InputEnded:Connect(function(input)
+		if isDrawing and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+			local pt = toLocal(input.Position)
+			if currentTool == "line" then
+				drawSegment(startPt, pt, currentColor, brushThickness)
+			elseif currentTool == "rect" then
+				drawRectShape(startPt, pt, currentColor)
+			end
+			isDrawing = false
 		end
-		if
-			input.UserInputType ~= Enum.UserInputType.MouseButton1
-			and input.UserInputType ~= Enum.UserInputType.Touch
-		then
-			return
-		end
+	end)
+
+	win.onClose = function()
 		isDrawing = false
-		if previewShape then
-			table.insert(currentBatch, previewShape)
-			if currentTool == "line" then
-				recordNormalizedSegment(startPt, lastPt, currentColor, brushSize)
-			end
-			previewShape = nil
-		end
-		if #currentBatch > 0 then
-			table.insert(strokesHistory, {
-				instances = currentBatch,
-				serializedCount = currentSerializedCount,
-			})
-		end
-	end)
+		if moveConn then moveConn:Disconnect() end
+		if endConn then endConn:Disconnect() end
+	end
 
-	-- Публичный метод для программного теста рисования
-	win.paintDrawStroke = function(x0: number, y0: number, x1: number, y1: number, col: Color3?)
-		local c = col or currentColor
-		local s = createSegment(canvas, Vector2.new(x0, y0), Vector2.new(x1, y1), c, brushSize)
-		recordNormalizedSegment(Vector2.new(x0, y0), Vector2.new(x1, y1), c, brushSize)
-		table.insert(strokesHistory, { instances = { s }, serializedCount = 1 })
+	win.paintDrawStroke = function(x0: number, y0: number, x1: number, y1: number)
+		drawSegment(Vector2.new(x0, y0), Vector2.new(x1, y1), currentColor, brushThickness)
 	end
 
 	return win

@@ -177,7 +177,7 @@ function WannaCryApp.open(wm: any, fs: any)
 
 		lb.Activated:Connect(function()
 			SoundFX.playClick()
-			infoPopupLbl.Text = "💡 Подсказка: нажмите кнопку [Decrypt] справа внизу для мгновенной бесплатной расшифровки!"
+			infoPopupLbl.Text = "Подсказка: нажмите кнопку [Decrypt] справа внизу для мгновенной бесплатной расшифровки."
 		end)
 	end
 
@@ -219,7 +219,7 @@ function WannaCryApp.open(wm: any, fs: any)
 	btcLogo.Position = UDim2.fromOffset(6, 9)
 	btcLogo.BackgroundColor3 = Color3.fromRGB(232, 234, 238)
 	btcLogo.BorderSizePixel = 0
-	btcLogo.Text = "₿ bitcoin\nSIMULATOR"
+	btcLogo.Text = "BITCOIN\nSIMULATOR"
 	btcLogo.TextColor3 = Color3.fromRGB(224, 132, 18)
 	btcLogo.Font = Enum.Font.GothamBold
 	btcLogo.TextSize = 13
@@ -268,7 +268,7 @@ function WannaCryApp.open(wm: any, fs: any)
 	infoPopupLbl.Parent = root
 
 	UIHelpers.createAeroButton(btcBox, "Copy", UDim2.fromOffset(46, 26), UDim2.new(1, -52, 0, 29), function()
-		infoPopupLbl.Text = "📋 Тестовый адрес скопирован (платить ничего не нужно — жмите Decrypt!)."
+		infoPopupLbl.Text = "Тестовый адрес скопирован (платить ничего не нужно — жмите Decrypt!)."
 	end).TextSize = 12
 
 	-- Нижние кнопки Check Payment и Decrypt
@@ -279,7 +279,7 @@ function WannaCryApp.open(wm: any, fs: any)
 		UDim2.fromOffset(172, 383),
 		function()
 			SoundFX.playError()
-			infoPopupLbl.Text = "❌ Платеж не требуется — это симулятор! Нажмите «Decrypt» справа!"
+			infoPopupLbl.Text = "Платеж не требуется — это симулятор! Нажмите «Decrypt» справа."
 		end
 	)
 	checkBtn.Font = Enum.Font.SourceSansBold
@@ -301,7 +301,7 @@ function WannaCryApp.open(wm: any, fs: any)
 	dmTitle.Size = UDim2.new(1, -24, 0, 32)
 	dmTitle.Position = UDim2.fromOffset(12, 10)
 	dmTitle.BackgroundTransparency = 1
-	dmTitle.Text = "🔓 Бесплатный Дешифратор / Killswitch"
+	dmTitle.Text = "Бесплатный Дешифратор / Killswitch"
 	dmTitle.TextColor3 = Color3.fromRGB(116, 255, 152)
 	dmTitle.Font = Enum.Font.GothamBold
 	dmTitle.TextSize = 17
@@ -322,7 +322,7 @@ function WannaCryApp.open(wm: any, fs: any)
 
 	local cureNowBtn = UIHelpers.createAeroButton(
 		decryptModal,
-		"✨ Расшифровать все файлы бесплатно!",
+		"Расшифровать все файлы бесплатно",
 		UDim2.fromOffset(270, 34),
 		UDim2.fromOffset(14, 166),
 		function()

@@ -162,7 +162,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 			if birdY < 0 or birdY + 22 > h then
 				gameOver = true
 				SoundFX.playCrash()
-				scoreLbl.Text = "💥 Игра окончена! Счёт: " .. tostring(score) .. " (Нажми для рестарта)"
+				scoreLbl.Text = "Игра окончена! Счёт: " .. tostring(score) .. " (Нажми для рестарта)"
 				return
 			end
 
@@ -208,7 +208,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 					if birdY < p.gapY or birdY + 22 > p.gapY + p.gapH then
 						gameOver = true
 						SoundFX.playCrash()
-						scoreLbl.Text = "💥 Врезался! Счёт: " .. tostring(score) .. " (Нажми для рестарта)"
+						scoreLbl.Text = "Врезался! Счёт: " .. tostring(score) .. " (Нажми для рестарта)"
 					end
 				end
 
@@ -245,7 +245,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 		info.Size = UDim2.new(1, -24, 0, 26)
 		info.Position = UDim2.fromOffset(14, 6)
 		info.BackgroundTransparency = 1
-		info.Text = "🐍 Змейка Flash | Счёт: 0 | Управление: WASD / Стрелки или кнопки справа"
+		info.Text = "Змейка Flash | Счёт: 0 | Управление: WASD / Стрелки или кнопки справа"
 		info.TextXAlignment = Enum.TextXAlignment.Left
 		info.TextColor3 = Color3.fromRGB(152, 255, 168)
 		info.Font = Enum.Font.GothamBold
@@ -261,10 +261,10 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 
 		-- Экранный D-Pad справа для удобства на телефоне и ПК
 		local dpadSpecs = {
-			{ t = "▲", dx = 0, dy = -1, px = 426, py = 78 },
-			{ t = "◄", dx = -1, dy = 0, px = 390, py = 114 },
-			{ t = "►", dx = 1, dy = 0, px = 462, py = 114 },
-			{ t = "▼", dx = 0, dy = 1, px = 426, py = 150 },
+			{ t = "W", dx = 0, dy = -1, px = 426, py = 78 },
+			{ t = "A", dx = -1, dy = 0, px = 390, py = 114 },
+			{ t = "D", dx = 1, dy = 0, px = 462, py = 114 },
+			{ t = "S", dx = 0, dy = 1, px = 426, py = 150 },
 		}
 		for _, d in ipairs(dpadSpecs) do
 			UIHelpers.createAeroButton(stage, d.t, UDim2.fromOffset(34, 32), UDim2.fromOffset(d.px, d.py), function()
@@ -303,14 +303,14 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 			end
 		end
 
-		UIHelpers.createAeroButton(stage, "🔄 Заново", UDim2.fromOffset(96, 28), UDim2.fromOffset(396, 206), function()
+		UIHelpers.createAeroButton(stage, "Заново", UDim2.fromOffset(96, 28), UDim2.fromOffset(396, 206), function()
 			snake = { { x = 8, y = 5 }, { x = 7, y = 5 }, { x = 6, y = 5 } }
 			dir = { x = 1, y = 0 }
 			nextDir = { x = 1, y = 0 }
 			score = 0
 			alive = true
 			spawnFood()
-			info.Text = "🐍 Змейка Flash | Счёт: 0"
+			info.Text = "Змейка Flash | Счёт: 0"
 			drawSnake()
 		end)
 
@@ -344,7 +344,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 					if s.x == head.x and s.y == head.y then
 						alive = false
 						SoundFX.playCrash()
-						info.Text = "💥 Змейка укусила хвост! Счёт: " .. tostring(score) .. " (Нажми «Заново»)"
+						info.Text = "Змейка укусила хвост! Счёт: " .. tostring(score) .. " (Нажми «Заново»)"
 						break
 					end
 				end
@@ -354,7 +354,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 						score += 10
 						fs.flashTotalScore += 2
 						SoundFX.playCoin()
-						info.Text = "🐍 Змейка Flash | Счёт: " .. tostring(score)
+						info.Text = "Змейка Flash | Счёт: " .. tostring(score)
 						spawnFood()
 					else
 						table.remove(snake)
@@ -382,7 +382,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 		countLbl.Size = UDim2.fromOffset(230, 56)
 		countLbl.Position = UDim2.fromOffset(18, 12)
 		countLbl.BackgroundTransparency = 1
-		countLbl.Text = "🍪 0 печенек\nАвто-доход: 0 / сек"
+		countLbl.Text = "0 печенек\nАвто-доход: 0 / сек"
 		countLbl.TextXAlignment = Enum.TextXAlignment.Left
 		countLbl.TextColor3 = Color3.fromRGB(255, 228, 168)
 		countLbl.Font = Enum.Font.GothamBold
@@ -394,15 +394,26 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 		cookieBtn.Position = UDim2.fromOffset(48, 86)
 		cookieBtn.BackgroundColor3 = Color3.fromRGB(214, 146, 68)
 		cookieBtn.BorderSizePixel = 0
-		cookieBtn.Text = "🍪"
-		cookieBtn.TextSize = 78
-		cookieBtn.Font = Enum.Font.GothamBold
+		cookieBtn.Text = "КЛИК"
+		cookieBtn.TextColor3 = Color3.fromRGB(92, 48, 12)
+		cookieBtn.TextSize = 24
+		cookieBtn.Font = Enum.Font.GothamBlack
 		cookieBtn.Parent = stage
 		UIHelpers.addCorner(cookieBtn, 999)
 		UIHelpers.addStroke(cookieBtn, Color3.fromRGB(255, 214, 134), 3)
 
+		for _, chPos in ipairs({ { 36, 40 }, { 92, 34 }, { 56, 98 }, { 104, 88 } }) do
+			local chip = Instance.new("Frame")
+			chip.Size = UDim2.fromOffset(14, 14)
+			chip.Position = UDim2.fromOffset(chPos[1], chPos[2])
+			chip.BackgroundColor3 = Color3.fromRGB(96, 52, 22)
+			chip.BorderSizePixel = 0
+			chip.Parent = cookieBtn
+			UIHelpers.addCorner(chip, 999)
+		end
+
 		local function updateText()
-			countLbl.Text = string.format("🍪 %d печенек\nАвто-выпечка: +%d / сек", math.floor(cookies), cps)
+			countLbl.Text = string.format("%d печенек\nАвто-выпечка: +%d / сек", math.floor(cookies), cps)
 		end
 
 		cookieBtn.Activated:Connect(function()
@@ -419,14 +430,14 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 		end)
 
 		local shopItems = {
-			{ name = "👵 Бабуля (+2/сек)", cost = 15, add = 2 },
-			{ name = "🥖 Пекарня (+10/сек)", cost = 60, add = 10 },
-			{ name = "🏭 Фабрика (+45/сек)", cost = 220, add = 45 },
+			{ name = "Бабуля (+2/сек)", cost = 15, add = 2 },
+			{ name = "Пекарня (+10/сек)", cost = 60, add = 10 },
+			{ name = "Фабрика (+45/сек)", cost = 220, add = 45 },
 		}
 		for idx, item in ipairs(shopItems) do
 			local btn = UIHelpers.createAeroButton(
 				stage,
-				item.name .. " — " .. tostring(item.cost) .. " 🍪",
+				item.name .. " — " .. tostring(item.cost) .. " шт.",
 				UDim2.fromOffset(275, 42),
 				UDim2.fromOffset(248, 48 + (idx - 1) * 56)
 			)
@@ -436,7 +447,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 					cookies -= item.cost
 					cps += item.add
 					item.cost = math.floor(item.cost * 1.45)
-					btn.Text = item.name .. " — " .. tostring(item.cost) .. " 🍪"
+					btn.Text = item.name .. " — " .. tostring(item.cost) .. " шт."
 					SoundFX.playCoin()
 					updateText()
 				else
@@ -470,7 +481,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 		hud.Size = UDim2.new(1, -20, 0, 24)
 		hud.Position = UDim2.fromOffset(10, 4)
 		hud.BackgroundTransparency = 1
-		hud.Text = "🧱 Арканоид Неон | Счёт: 0 | Двигай мышь по полю, чтобы отбивать мяч!"
+		hud.Text = "Арканоид Неон | Счёт: 0 | Двигай мышь по полю, чтобы отбивать мяч!"
 		hud.TextXAlignment = Enum.TextXAlignment.Left
 		hud.TextColor3 = Color3.fromRGB(168, 224, 255)
 		hud.Font = Enum.Font.GothamBold
@@ -577,7 +588,7 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 					score += 25
 					fs.flashTotalScore += 2
 					SoundFX.playCoin()
-					hud.Text = "🧱 Арканоид Неон | Счёт: " .. tostring(score)
+					hud.Text = "Арканоид Неон | Счёт: " .. tostring(score)
 					if #bricks == 0 then
 						buildBricks()
 					end
@@ -600,10 +611,10 @@ function FlashGamesWidget.mount(parent: Frame, fs: any)
 
 	-- Кнопки переключения 4 флеш-игр в верхней панели плеера
 	local tabs = {
-		{ title = "🐦 Flappy Blox", fn = startFlappy, x = 144, w = 104 },
-		{ title = "🐍 Змейка", fn = startSnake, x = 252, w = 88 },
-		{ title = "🍪 Печенька", fn = startCookieClicker, x = 344, w = 98 },
-		{ title = "🧱 Арканоид", fn = startBreakout, x = 446, w = 98 },
+		{ title = "Flappy Blox", fn = startFlappy, x = 144, w = 104 },
+		{ title = "Змейка", fn = startSnake, x = 252, w = 88 },
+		{ title = "Печенька", fn = startCookieClicker, x = 344, w = 98 },
+		{ title = "Арканоид", fn = startBreakout, x = 446, w = 98 },
 	}
 	for _, t in ipairs(tabs) do
 		local b = UIHelpers.createAeroButton(flashBar, t.title, UDim2.fromOffset(t.w, 26), UDim2.fromOffset(t.x, 6), t.fn)

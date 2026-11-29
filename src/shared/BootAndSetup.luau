@@ -41,7 +41,11 @@ function BootAndSetup:startNormalBoot()
 		if self._activeToken ~= token then
 			return
 		end
-		self:_showWelcomeScreen(token)
+		if (self.fs.password and #self.fs.password > 0) or (self.fs.users and #self.fs.users > 1) then
+			self:showLogonScreen(false)
+		else
+			self:_showWelcomeScreen(token)
+		end
 	end)
 end
 
@@ -100,12 +104,12 @@ function BootAndSetup:startFullSetup(fastTestMode: boolean?)
 	barFill.BorderSizePixel = 0
 	barFill.Parent = barBg
 
-	-- Кнопка быстрого пропуска установки в углу
+	-- Кнопка быстрого перехода к рабочему столу в углу
 	local skipBtn = UIHelpers.createAeroButton(
 		black,
-		"⚡ Пропустить установку -> Рабочий стол",
-		UDim2.fromOffset(270, 28),
-		UDim2.new(1, -286, 0, 46),
+		"Пропустить установку -> Рабочий стол",
+		UDim2.fromOffset(260, 26),
+		UDim2.new(1, -276, 0, 44),
 		function()
 			if self._activeToken ~= token then
 				return
@@ -253,12 +257,12 @@ function BootAndSetup:_createSetupBackdrop(token: number, showBottomProgress: nu
 		streak.Parent = backdrop
 	end
 
-	-- Быстрый пропуск установки (ненавязчиво в правом верхнем углу)
+	-- Быстрый пропуск установки (в правом верхнем углу)
 	local quickSkip = UIHelpers.createAeroButton(
 		backdrop,
-		"⚡ Пропустить установку",
-		UDim2.fromOffset(185, 26),
-		UDim2.new(1, -198, 0, 44),
+		"Пропустить установку",
+		UDim2.fromOffset(175, 25),
+		UDim2.new(1, -188, 0, 42),
 		function()
 			if self._activeToken ~= token then
 				return
@@ -351,7 +355,7 @@ function BootAndSetup:_createSetupBackdrop(token: number, showBottomProgress: nu
 	closeX.Position = UDim2.new(1, -45, 0, 4)
 	closeX.BackgroundColor3 = Color3.fromRGB(198, 72, 62)
 	closeX.BorderSizePixel = 0
-	closeX.Text = "✕"
+	closeX.Text = "X"
 	closeX.TextColor3 = Color3.fromRGB(255, 255, 255)
 	closeX.Font = Enum.Font.GothamBold
 	closeX.TextSize = 11
@@ -495,7 +499,7 @@ function BootAndSetup:_showInstallNowStep(token: number)
 
 	local installBtn = UIHelpers.createAeroButton(
 		inner,
-		"➡️  Установить",
+		"Установить",
 		UDim2.fromOffset(186, 42),
 		UDim2.new(0.5, -93, 0, 196),
 		function()
@@ -571,13 +575,13 @@ function BootAndSetup:_showLicenseStep(token: number)
 
 	local accepted = true
 	local chkBtn = Instance.new("TextButton")
-	chkBtn.Size = UDim2.fromOffset(260, 24)
+	chkBtn.Size = UDim2.fromOffset(290, 24)
 	chkBtn.Position = UDim2.fromOffset(28, 302)
 	chkBtn.BackgroundTransparency = 1
-	chkBtn.Text = "☑  Я принимаю условия лицензии"
+	chkBtn.Text = "[X]  Я принимаю условия лицензии"
 	chkBtn.TextXAlignment = Enum.TextXAlignment.Left
 	chkBtn.TextColor3 = Color3.fromRGB(24, 32, 44)
-	chkBtn.Font = Enum.Font.SourceSans
+	chkBtn.Font = Enum.Font.SourceSansSemibold
 	chkBtn.TextSize = 16
 	chkBtn.Parent = inner
 
@@ -605,7 +609,7 @@ function BootAndSetup:_showLicenseStep(token: number)
 	chkBtn.Activated:Connect(function()
 		SoundFX.playClick()
 		accepted = not accepted
-		chkBtn.Text = (accepted and "☑" or "☐") .. "  Я принимаю условия лицензии"
+		chkBtn.Text = (accepted and "[X]" or "[ ]") .. "  Я принимаю условия лицензии"
 		nextBtn.TextTransparency = accepted and 0 or 0.45
 	end)
 end
@@ -648,7 +652,7 @@ function BootAndSetup:_showInstallTypeStep(token: number)
 	noticeLbl.TextSize = 15
 	noticeLbl.Parent = inner
 
-	local function makeTypeCard(yPos: number, iconEmoji: string, titleText: string, bodyText: string, highlightRed: boolean, onCardClick: () -> ())
+	local function makeTypeCard(yPos: number, iconType: string, titleText: string, bodyText: string, highlightRed: boolean, onCardClick: () -> ())
 		local card = Instance.new("TextButton")
 		card.Size = UDim2.new(1, -68, 0, 114)
 		card.Position = UDim2.fromOffset(34, yPos)
@@ -664,14 +668,7 @@ function BootAndSetup:_showInstallTypeStep(token: number)
 			highlightRed and 1.6 or 1
 		)
 
-		local ic = Instance.new("TextLabel")
-		ic.Size = UDim2.fromOffset(52, 52)
-		ic.Position = UDim2.fromOffset(14, 24)
-		ic.BackgroundTransparency = 1
-		ic.Text = iconEmoji
-		ic.TextSize = 34
-		ic.Font = Enum.Font.GothamBold
-		ic.Parent = card
+		UIHelpers.createAppIcon(card, iconType, UDim2.fromOffset(44, 44), UDim2.fromOffset(38, 46), Vector2.new(0.5, 0.5))
 
 		local t = Instance.new("TextLabel")
 		t.Size = UDim2.new(1, -86, 0, 24)
@@ -713,19 +710,19 @@ function BootAndSetup:_showInstallTypeStep(token: number)
 
 	makeTypeCard(
 		62,
-		"🔄🖥️",
+		"update",
 		"Обновление",
 		"Обновление Windows позволит сохранить файлы, параметры и программы. Эта возможность доступна только в том случае, если запущена существующая версия Windows. Перед обновлением рекомендуется архивировать файлы.",
 		false,
 		function()
-			noticeLbl.Text = "ℹ️ Компьютер запущен с установочного диска. Выберите «Полная установка (дополнительные параметры)» ниже!"
+			noticeLbl.Text = "Компьютер запущен с установочного диска. Выберите «Полная установка (дополнительные параметры)» ниже."
 			noticeLbl.TextColor3 = Color3.fromRGB(186, 48, 32)
 		end
 	)
 
 	makeTypeCard(
 		188,
-		"💿🖥️",
+		"drive",
 		"Полная установка (дополнительные параметры)",
 		"Установка новой копии Windows. При этом файлы, параметры и программы не будут сохранены. Изменение в организации дисков и разделов доступно только при запуске компьютера с установочного диска.",
 		true,
@@ -875,7 +872,7 @@ function BootAndSetup:_showPartitionStep(token: number)
 	refreshBtn.Size = UDim2.fromOffset(110, 24)
 	refreshBtn.Position = UDim2.fromOffset(34, 246)
 	refreshBtn.BackgroundTransparency = 1
-	refreshBtn.Text = "🔄 Обновить"
+	refreshBtn.Text = "Обновить"
 	refreshBtn.TextXAlignment = Enum.TextXAlignment.Left
 	refreshBtn.TextColor3 = Color3.fromRGB(0, 102, 204)
 	refreshBtn.Font = Enum.Font.SourceSans
@@ -883,7 +880,7 @@ function BootAndSetup:_showPartitionStep(token: number)
 	refreshBtn.Parent = inner
 	refreshBtn.Activated:Connect(function()
 		SoundFX.playClick()
-		statusMsg.Text = "✓ Список дисков успешно обновлён."
+		statusMsg.Text = "Список дисков успешно обновлён."
 		rebuildRows()
 	end)
 
@@ -891,7 +888,7 @@ function BootAndSetup:_showPartitionStep(token: number)
 	formatBtn.Size = UDim2.fromOffset(150, 24)
 	formatBtn.Position = UDim2.fromOffset(152, 246)
 	formatBtn.BackgroundTransparency = 1
-	formatBtn.Text = "🧹 Форматировать"
+	formatBtn.Text = "Форматировать"
 	formatBtn.TextXAlignment = Enum.TextXAlignment.Left
 	formatBtn.TextColor3 = Color3.fromRGB(0, 102, 204)
 	formatBtn.Font = Enum.Font.SourceSans
@@ -902,7 +899,7 @@ function BootAndSetup:_showPartitionStep(token: number)
 		local part = self.fs.partitions[selectedIdx]
 		if part then
 			self.fs:formatPartition(part.id)
-			statusMsg.Text = "✓ Раздел " .. part.label .. " отформатирован (NTFS)."
+			statusMsg.Text = "Раздел " .. part.label .. " отформатирован (NTFS)."
 			rebuildRows()
 		end
 	end)
@@ -911,7 +908,7 @@ function BootAndSetup:_showPartitionStep(token: number)
 	loadDrv.Size = UDim2.fromOffset(180, 22)
 	loadDrv.Position = UDim2.fromOffset(34, 274)
 	loadDrv.BackgroundTransparency = 1
-	loadDrv.Text = "💿 Загрузка драйвера"
+	loadDrv.Text = "Загрузка драйвера    Настройка диска"
 	loadDrv.TextXAlignment = Enum.TextXAlignment.Left
 	loadDrv.TextColor3 = Color3.fromRGB(0, 102, 204)
 	loadDrv.Font = Enum.Font.SourceSans
@@ -1038,13 +1035,13 @@ function BootAndSetup:_showInstallingProgressStep(token: number)
 			local l = taskLabels[idx]
 			l.TextColor3 = Color3.fromRGB(18, 28, 44)
 			l.Font = Enum.Font.SourceSansBold
-			l.Text = "➜  " .. tasks[idx] .. (extra or "")
+			l.Text = ">  " .. tasks[idx] .. (extra or "")
 		end
 		local function markDone(idx: number)
 			local l = taskLabels[idx]
 			l.TextColor3 = Color3.fromRGB(32, 138, 48)
-			l.Font = Enum.Font.SourceSans
-			l.Text = "✓  " .. tasks[idx]
+			l.Font = Enum.Font.SourceSansSemibold
+			l.Text = "[OK]  " .. tasks[idx]
 		end
 
 		markActive(1, " (100%)")
@@ -1206,22 +1203,20 @@ function BootAndSetup:_showOOBEStep(token: number)
 	local avatarButtons = {}
 	for idx, av in ipairs(Config.UserAvatars) do
 		local ab = Instance.new("TextButton")
-		ab.Size = UDim2.fromOffset(68, 68)
-		ab.Position = UDim2.fromOffset(30 + (idx - 1) * 82, 204)
-		ab.BackgroundColor3 = av.bg
-		ab.BorderSizePixel = 0
-		ab.Text = av.symbol
-		ab.TextColor3 = Color3.fromRGB(255, 255, 255)
-		ab.Font = Enum.Font.GothamBold
-		ab.TextSize = 32
+		ab.Size = UDim2.fromOffset(72, 72)
+		ab.Position = UDim2.fromOffset(30 + (idx - 1) * 84, 202)
+		ab.BackgroundTransparency = 1
+		ab.Text = ""
+		ab.AutoButtonColor = false
 		ab.Parent = inner
-		UIHelpers.addCorner(ab, 6)
+
+		local tile = UIHelpers.createAvatarTile(ab, av, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0))
 		local st = UIHelpers.addStroke(
-			ab,
+			tile,
 			(av.id == self.fs.avatarId) and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(40, 75, 120),
-			(av.id == self.fs.avatarId) and 3 or 1.2
+			(av.id == self.fs.avatarId) and 2.5 or 1.2
 		)
-		table.insert(avatarButtons, { btn = ab, stroke = st, id = av.id })
+		table.insert(avatarButtons, { stroke = st, id = av.id })
 
 		ab.Activated:Connect(function()
 			SoundFX.playClick()
@@ -1229,10 +1224,37 @@ function BootAndSetup:_showOOBEStep(token: number)
 			for _, item in ipairs(avatarButtons) do
 				local sel = (item.id == av.id)
 				item.stroke.Color = sel and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(40, 75, 120)
-				item.stroke.Thickness = sel and 3 or 1.2
+				item.stroke.Thickness = sel and 2.5 or 1.2
 			end
 		end)
 	end
+
+	local pwdLbl = Instance.new("TextLabel")
+	pwdLbl.Size = UDim2.fromOffset(260, 22)
+	pwdLbl.Position = UDim2.fromOffset(30, 286)
+	pwdLbl.BackgroundTransparency = 1
+	pwdLbl.Text = "Пароль учётной записи (необязательно):"
+	pwdLbl.TextXAlignment = Enum.TextXAlignment.Left
+	pwdLbl.TextColor3 = Color3.fromRGB(228, 244, 255)
+	pwdLbl.Font = Enum.Font.SourceSans
+	pwdLbl.TextSize = 14
+	pwdLbl.Parent = inner
+
+	local pwdBox = Instance.new("TextBox")
+	pwdBox.Size = UDim2.fromOffset(250, 26)
+	pwdBox.Position = UDim2.fromOffset(30, 310)
+	pwdBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	pwdBox.BorderSizePixel = 0
+	pwdBox.ClearTextOnFocus = false
+	pwdBox.Text = ""
+	pwdBox.PlaceholderText = "Оставьте пустым для входа без пароля"
+	pwdBox.TextXAlignment = Enum.TextXAlignment.Left
+	pwdBox.TextColor3 = Color3.fromRGB(20, 26, 36)
+	pwdBox.Font = Enum.Font.SourceSans
+	pwdBox.TextSize = 14
+	pwdBox.Parent = inner
+	UIHelpers.addCorner(pwdBox, 3)
+	UIHelpers.addStroke(pwdBox, Color3.fromRGB(82, 138, 198), 1)
 
 	UIHelpers.createAeroButton(
 		inner,
@@ -1243,15 +1265,213 @@ function BootAndSetup:_showOOBEStep(token: number)
 			local u = string.gsub(userBox.Text, "^%s*(.-)%s*$", "%1")
 			if #u > 0 then
 				self.fs.username = u
+				if self.fs.users[1] then
+					self.fs.users[1].name = u
+					self.fs.users[1].avatarId = self.fs.avatarId
+					self.fs.users[1].password = pwdBox.Text
+				end
 			end
 			local pc = string.gsub(pcBox.Text, "^%s*(.-)%s*$", "%1")
 			if #pc > 0 then
 				self.fs.computerName = pc
 			end
 			self.fs.osInstalled = true
+			self.fs:unlockAchievement("first_install")
 			self:_showWelcomeScreen(token)
 		end
 	)
+end
+
+-- Экран входа с выбором пользователя, вводом пароля и Специальными возможностями (#8, #87, #93)
+function BootAndSetup:showLogonScreen(isLockScreen: boolean?)
+	self._activeToken += 1
+	local token = self._activeToken
+	self.rootLayer.Visible = true
+	self:_clear()
+
+	local logon = Instance.new("Frame")
+	logon.Size = UDim2.fromScale(1, 1)
+	logon.BackgroundColor3 = Color3.fromRGB(16, 98, 188)
+	logon.BorderSizePixel = 0
+	logon.Parent = self.rootLayer
+	UIHelpers.addGradient(
+		logon,
+		Color3.fromRGB(8, 58, 138),
+		Color3.fromRGB(54, 174, 236),
+		125,
+		Color3.fromRGB(22, 114, 200)
+	)
+	UIHelpers.addAeroGlassStreaks(logon)
+
+	local topHint = Instance.new("TextLabel")
+	topHint.Size = UDim2.new(1, 0, 0, 32)
+	topHint.Position = UDim2.fromOffset(0, 44)
+	topHint.BackgroundTransparency = 1
+	topHint.Text = isLockScreen and "Компьютер заблокирован — выберите учётную запись для входа" or "Выберите пользователя для входа в систему Windows 7"
+	topHint.TextColor3 = Color3.fromRGB(232, 246, 255)
+	topHint.Font = Enum.Font.SourceSansSemibold
+	topHint.TextSize = 22
+	topHint.Parent = logon
+
+	local selectedUser = self.fs.users[1]
+	local cardsHolder = Instance.new("Frame")
+	cardsHolder.Size = UDim2.fromOffset(#self.fs.users * 168, 160)
+	cardsHolder.Position = UDim2.new(0.5, 0, 0.36, 0)
+	cardsHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	cardsHolder.BackgroundTransparency = 1
+	cardsHolder.Parent = logon
+
+	local pwdPanel = Instance.new("Frame")
+	pwdPanel.Size = UDim2.fromOffset(340, 108)
+	pwdPanel.Position = UDim2.new(0.5, 0, 0.62, 0)
+	pwdPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+	pwdPanel.BackgroundTransparency = 1
+	pwdPanel.Parent = logon
+
+	local selNameLbl = Instance.new("TextLabel")
+	selNameLbl.Size = UDim2.new(1, 0, 0, 26)
+	selNameLbl.BackgroundTransparency = 1
+	selNameLbl.Text = selectedUser.name .. " (" .. selectedUser.role .. ")"
+	selNameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	selNameLbl.Font = Enum.Font.SourceSansSemibold
+	selNameLbl.TextSize = 19
+	selNameLbl.Parent = pwdPanel
+
+	local pwdInput = Instance.new("TextBox")
+	pwdInput.Size = UDim2.fromOffset(228, 28)
+	pwdInput.Position = UDim2.fromOffset(36, 36)
+	pwdInput.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	pwdInput.BorderSizePixel = 0
+	pwdInput.ClearTextOnFocus = false
+	pwdInput.Text = ""
+	pwdInput.PlaceholderText = "Пароль (если задан)"
+	pwdInput.TextXAlignment = Enum.TextXAlignment.Left
+	pwdInput.TextColor3 = Color3.fromRGB(20, 28, 40)
+	pwdInput.Font = Enum.Font.SourceSans
+	pwdInput.TextSize = 16
+	pwdInput.Parent = pwdPanel
+	UIHelpers.addCorner(pwdInput, 3)
+	UIHelpers.addStroke(pwdInput, Color3.fromRGB(82, 148, 212), 1.5)
+
+	local errMsg = Instance.new("TextLabel")
+	errMsg.Size = UDim2.new(1, 0, 0, 22)
+	errMsg.Position = UDim2.fromOffset(0, 72)
+	errMsg.BackgroundTransparency = 1
+	errMsg.Text = ""
+	errMsg.TextColor3 = Color3.fromRGB(255, 224, 132)
+	errMsg.Font = Enum.Font.SourceSansSemibold
+	errMsg.TextSize = 15
+	errMsg.Parent = pwdPanel
+
+	local function doLogin()
+		local ok, err = self.fs:authenticateUser(selectedUser.id, pwdInput.Text)
+		if not ok then
+			SoundFX.playError()
+			errMsg.Text = err or "Неверный пароль."
+			return
+		end
+		self:_showWelcomeScreen(token)
+	end
+
+	local goBtn = UIHelpers.createAeroButton(pwdPanel, "->", UDim2.fromOffset(34, 28), UDim2.fromOffset(270, 36), doLogin)
+	goBtn.Font = Enum.Font.GothamBold
+
+	local function renderUserTiles()
+		for _, ch in ipairs(cardsHolder:GetChildren()) do
+			ch:Destroy()
+		end
+		for idx, usr in ipairs(self.fs.users) do
+			local av = Config.UserAvatars[1]
+			for _, a in ipairs(Config.UserAvatars) do
+				if a.id == usr.avatarId then
+					av = a
+					break
+				end
+			end
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.fromOffset(152, 148)
+			btn.Position = UDim2.fromOffset((idx - 1) * 168, 4)
+			btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			btn.BackgroundTransparency = (selectedUser.id == usr.id) and 0.76 or 0.92
+			btn.BorderSizePixel = 0
+			btn.Text = ""
+			btn.Parent = cardsHolder
+			UIHelpers.addCorner(btn, 6)
+			UIHelpers.addStroke(btn, Color3.fromRGB(220, 242, 255), (selectedUser.id == usr.id) and 2 or 0.8, 0.25)
+
+			UIHelpers.createAvatarTile(btn, av, UDim2.fromOffset(82, 82), UDim2.new(0.5, 0, 0, 48), Vector2.new(0.5, 0.5))
+
+			local nl = Instance.new("TextLabel")
+			nl.Size = UDim2.new(1, -8, 0, 24)
+			nl.Position = UDim2.fromOffset(4, 96)
+			nl.BackgroundTransparency = 1
+			nl.Text = usr.name
+			nl.TextColor3 = Color3.fromRGB(255, 255, 255)
+			nl.Font = Enum.Font.SourceSansSemibold
+			nl.TextSize = 17
+			nl.Parent = btn
+
+			local rl = Instance.new("TextLabel")
+			rl.Size = UDim2.new(1, -8, 0, 18)
+			rl.Position = UDim2.fromOffset(4, 118)
+			rl.BackgroundTransparency = 1
+			rl.Text = (#(usr.password or "") > 0) and "Защищено паролем" or "Вход в 1 клик"
+			rl.TextColor3 = Color3.fromRGB(210, 236, 255)
+			rl.Font = Enum.Font.SourceSans
+			rl.TextSize = 13
+			rl.Parent = btn
+
+			btn.Activated:Connect(function()
+				SoundFX.playClick()
+				if selectedUser.id == usr.id and #(usr.password or "") == 0 then
+					doLogin()
+					return
+				end
+				selectedUser = usr
+				selNameLbl.Text = usr.name .. " (" .. usr.role .. ")"
+				errMsg.Text = ""
+				renderUserTiles()
+			end)
+		end
+	end
+	renderUserTiles()
+
+	-- Кнопка Специальных возможностей слева внизу (#87)
+	local easeBtn = UIHelpers.createAeroButton(
+		logon,
+		"Специальные возможности",
+		UDim2.fromOffset(186, 28),
+		UDim2.new(0, 24, 1, -44),
+		nil
+	)
+	easeBtn.Activated:Connect(function()
+		self.fs.narratorEnabled = not self.fs.narratorEnabled
+		errMsg.Text = "Экранный диктор: " .. (self.fs.narratorEnabled and "ВКЛЮЧЕН" or "ВЫКЛЮЧЕН")
+		self.fs:emitChanged("narrator")
+	end)
+
+	-- Кнопка перезагрузки справа внизу
+	local rebootBtn = UIHelpers.createAeroButton(
+		logon,
+		"Перезагрузка",
+		UDim2.fromOffset(128, 28),
+		UDim2.new(1, -152, 1, -44),
+		function()
+			SoundFX.playShutdown()
+			self:startNormalBoot()
+		end
+	)
+	rebootBtn.BackgroundColor3 = Color3.fromRGB(196, 56, 46)
+
+	local brandBottom = Instance.new("TextLabel")
+	brandBottom.Size = UDim2.new(1, 0, 0, 26)
+	brandBottom.Position = UDim2.new(0, 0, 1, -42)
+	brandBottom.BackgroundTransparency = 1
+	brandBottom.Text = "Windows 7 Максимальная"
+	brandBottom.TextColor3 = Color3.fromRGB(224, 242, 255)
+	brandBottom.Font = Enum.Font.SourceSans
+	brandBottom.TextSize = 18
+	brandBottom.Parent = logon
 end
 
 -- Финальный экран "Добро пожаловать" / "Подготовка рабочего стола..."
@@ -1270,34 +1490,10 @@ function BootAndSetup:_showWelcomeScreen(token: number)
 		125,
 		Color3.fromRGB(22, 118, 204)
 	)
+	UIHelpers.addAeroGlassStreaks(welcome)
 
-	-- Аватар в стеклянной рамке по центру
-	local avSpec = Config.UserAvatars[1]
-	for _, a in ipairs(Config.UserAvatars) do
-		if a.id == self.fs.avatarId then
-			avSpec = a
-			break
-		end
-	end
-
-	local avFrame = Instance.new("Frame")
-	avFrame.Size = UDim2.fromOffset(92, 92)
-	avFrame.Position = UDim2.new(0.5, 0, 0.40, 0)
-	avFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-	avFrame.BackgroundColor3 = avSpec.bg
-	avFrame.BorderSizePixel = 0
-	avFrame.Parent = welcome
-	UIHelpers.addCorner(avFrame, 8)
-	UIHelpers.addStroke(avFrame, Color3.fromRGB(235, 248, 255), 3)
-
-	local avTxt = Instance.new("TextLabel")
-	avTxt.Size = UDim2.fromScale(1, 1)
-	avTxt.BackgroundTransparency = 1
-	avTxt.Text = avSpec.symbol
-	avTxt.TextColor3 = Color3.fromRGB(255, 255, 255)
-	avTxt.Font = Enum.Font.GothamBold
-	avTxt.TextSize = 44
-	avTxt.Parent = avFrame
+	local avSpec = self.fs:getCurrentAvatar()
+	UIHelpers.createAvatarTile(welcome, avSpec, UDim2.fromOffset(92, 92), UDim2.new(0.5, 0, 0.40, 0), Vector2.new(0.5, 0.5))
 
 	local userLbl = Instance.new("TextLabel")
 	userLbl.Size = UDim2.new(1, 0, 0, 34)
@@ -1313,7 +1509,7 @@ function BootAndSetup:_showWelcomeScreen(token: number)
 	status.Size = UDim2.new(1, 0, 0, 30)
 	status.Position = UDim2.new(0, 0, 0.56, 0)
 	status.BackgroundTransparency = 1
-	status.Text = "⟳  Добро пожаловать..."
+	status.Text = "Добро пожаловать..."
 	status.TextColor3 = Color3.fromRGB(230, 246, 255)
 	status.Font = Enum.Font.SourceSans
 	status.TextSize = 21
@@ -1334,7 +1530,7 @@ function BootAndSetup:_showWelcomeScreen(token: number)
 		if self._activeToken ~= token then
 			return
 		end
-		status.Text = "⟳  Подготовка рабочего стола..."
+		status.Text = "Подготовка рабочего стола..."
 		SoundFX.playStartupChord()
 		task.wait(0.55)
 		if self._activeToken ~= token then

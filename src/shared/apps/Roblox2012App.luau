@@ -141,7 +141,7 @@ function Roblox2012App.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 		vel = Vector3.zero
 	end
 
-	UIHelpers.createAeroButton(topClientBar, "🔄 Reset", UDim2.fromOffset(76, 22), UDim2.new(1, -86, 0, 3), function()
+	UIHelpers.createAeroButton(topClientBar, "Сброс", UDim2.fromOffset(76, 22), UDim2.new(1, -86, 0, 3), function()
 		SoundFX.playCrash()
 		respawnAtCheckpoint()
 	end).TextSize = 12
@@ -169,10 +169,10 @@ function Roblox2012App.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 		end)
 	end
 
-	bindHoldButton("▲ Вперёд (W)", 10, 108, "fwd")
-	bindHoldButton("◄ Влево (A)", 124, 96, "left")
-	bindHoldButton("► Вправо (D)", 226, 98, "right")
-	bindHoldButton("▼ Назад (S)", 330, 96, "back")
+	bindHoldButton("Вперёд (W)", 10, 108, "fwd")
+	bindHoldButton("Влево (A)", 124, 96, "left")
+	bindHoldButton("Вправо (D)", 226, 98, "right")
+	bindHoldButton("Назад (S)", 330, 96, "back")
 
 	local function jumpNoob()
 		if grounded then
@@ -182,7 +182,7 @@ function Roblox2012App.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 		end
 	end
 
-	UIHelpers.createAeroButton(ctrlBar, "⏫ Прыжок (Space)", UDim2.fromOffset(168, 30), UDim2.fromOffset(434, 6), jumpNoob).TextSize = 13
+	UIHelpers.createAeroButton(ctrlBar, "Прыжок (Space)", UDim2.fromOffset(168, 30), UDim2.fromOffset(434, 6), jumpNoob).TextSize = 13
 
 	keyDownConn = UserInputService.InputBegan:Connect(function(inp, gp)
 		if gp or wm.activeWindowId ~= win.id or win.minimized then
@@ -249,7 +249,7 @@ function Roblox2012App.open(wm: any, fs: any, onScoreSync: (() -> ())?)
 						pcall(onScoreSync)
 					end
 					if stage == 4 then
-						rbxTitle.Text = "🏆 ПОБЕДА В CLASSIC OBBY! Этап: 4 / 4 (+25 Монет!)"
+						rbxTitle.Text = "ПОБЕДА В CLASSIC OBBY! Этап: 4 / 4 (+25 Монет!)"
 						fs.subloxyTotalCoins += 25
 					else
 						rbxTitle.Text = "ROBLOX 2012  |  Чекпоинт! Этап Обби: " .. tostring(stage) .. " / 4"
