@@ -1,0 +1,15 @@
+{
+  "name": "windows-7-simulator-roblox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Windows 7 Simulator for Roblox Studio (.rbxl & .rbxlx) with OS Setup, IE9, Subloxy Serf 3D, Roblox 2012, Flash Games, Paint, Calculator, and simulated WannaCry",
+  "scripts": {
+    "build": "node scripts/build-rbxl.mjs",
+    "test": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@luau-rs/luau": "^0.739.0",
+    "rbx-dom": "^0.3.0"
+  }
+}
